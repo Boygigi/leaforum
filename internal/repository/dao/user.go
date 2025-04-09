@@ -1,0 +1,57 @@
+package dao
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+	"gorm.io/gorm"
+)
+
+var (
+	ErrUserDuplicateEntry = errors.New("duplicate email entry")
+	ErrUserNotFound       = errors.New("user not found")
+)
+
+type UserDAO struct {
+	db *gorm.DB
+}
+
+// NewUserDAO creates a new UserDAO instance
+func NewUserDAO(db *gorm.DB) *UserDAO {
+	return &UserDAO{db: db}
+}
+
+// User represents the user table in the database
+type User struct {
+	ID       int64  `gorm:"primaryKey,autoIncrement"`
+	Email    string `gorm:"type:varchar(255);uniqueIndex"`
+	Password string
+	CreateAt int64
+	UpdateAt int64
+}
+
+// Insert inserts a new user into the database
+// It returns an error if the insertion fails.
+func (ud *UserDAO) Insert(ctx context.Context, user User) error {
+	now := time.Now().UnixMilli()
+	user.CreateAt = now
+	user.UpdateAt = now
+	err := ud.db.WithContext(ctx).Create(&user).Error
+	if mysqlError, ok := err.(*mysql.MySQLError); ok && mysqlError.Number == 1062 {
+		return ErrUserDuplicateEntry
+	}
+	return err
+}
+
+// GetByEmail retrieves a user by email from the database
+// It returns the user and an error if the retrieval fails.
+func (ud *UserDAO) GetByEmail(ctx context.Context, email string) (User, error) {
+	var user User
+	err := ud.db.WithContext(ctx).Where("email = ?", email).First(&user).Error
+	if err != nil {
+		return User{}, err
+	}
+	return user, nil
+}

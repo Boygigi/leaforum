@@ -1,0 +1,146 @@
+package web
+
+import (
+	"regexp"
+
+	"github.com/gin-gonic/gin"
+	"github.com/inannan423/leaforum/internal/domain"
+	"github.com/inannan423/leaforum/internal/service"
+)
+
+// UserHandler is a struct that handles user-related requests
+type UserHandler struct {
+	svc *service.UserService
+}
+
+// NewUserHandler creates a new UserHandler instance
+func NewUserHandler(svc *service.UserService) *UserHandler {
+	return &UserHandler{svc: svc}
+}
+
+func (u *UserHandler) RegisterUserRoutes(server *gin.Engine) {
+	// Register user-related routes
+	users := server.Group("/users")
+	users.POST("/register", u.RegisterUser)
+	users.POST("/login", u.LoginUser)
+	users.GET("/logout", u.LogoutUser)
+	users.GET("/profile", u.GetUserProfile)
+	users.POST("/edit", u.UpdateUserProfile)
+}
+
+// RegisterUser handles user registration
+func (u *UserHandler) RegisterUser(c *gin.Context) {
+	type RegisterRequest struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	var req RegisterRequest
+	// Bind will parse the req according to the body type
+	// If error occurs, it will return a 400 Bad Request
+	if err := c.Bind(&req); err != nil {
+		return
+	}
+
+	const emailRegexPattern = `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`
+
+	// Validate email
+	if ok, err := regexp.MatchString(emailRegexPattern, req.Email); err == nil && !ok {
+		c.JSON(400, gin.H{"error": "Invalid email format"})
+		return
+	} else if err != nil {
+		c.JSON(500, gin.H{"error": "Internal server error"})
+		return
+	}
+	// Validate password length and character requirements
+	if len(req.Password) < 8 || !containsUppercase(req.Password) || !containsLowercase(req.Password) || !containsDigit(req.Password) {
+		c.JSON(400, gin.H{"error": "Invalid password format, must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one digit"})
+		return
+	}
+
+	err := u.svc.RegisterUser(c, domain.User{
+		Email:    req.Email,
+		Password: req.Password,
+	})
+	if err != nil {
+		if err == service.ErrUserDuplicateEntry {
+			c.JSON(400, gin.H{"error": "Email already exists"})
+			return
+		}
+		c.JSON(500, gin.H{"error": "Failed to register user"})
+		return
+	}
+}
+
+// Helper functions for password validation
+func containsUppercase(s string) bool {
+	for _, r := range s {
+		if r >= 'A' && r <= 'Z' {
+			return true
+		}
+	}
+	return false
+}
+
+func containsLowercase(s string) bool {
+	for _, r := range s {
+		if r >= 'a' && r <= 'z' {
+			return true
+		}
+	}
+	return false
+}
+
+func containsDigit(s string) bool {
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			return true
+		}
+	}
+	return false
+}
+
+// LoginUser handles user login
+func (u *UserHandler) LoginUser(c *gin.Context) {
+	type LoginRequest struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	var req LoginRequest
+	if err := c.Bind(&req); err != nil {
+		return
+	}
+
+	// Validate email and password
+	if req.Email == "" || req.Password == "" {
+		c.JSON(400, gin.H{"error": "Email and password are required"})
+		return
+	}
+
+	err := u.svc.LoginUser(c, domain.User{
+		Email:    req.Email,
+		Password: req.Password,
+	})
+	if err == service.ErrUserInvalidEmailOrPassword {
+		c.JSON(401, gin.H{"error": "Invalid email or password"})
+		return
+	} else if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to login"})
+		return
+	}
+
+	c.JSON(200, gin.H{"message": "Login successful"})
+}
+
+// LogoutUser handles user logout
+func (u *UserHandler) LogoutUser(c *gin.Context) {
+}
+
+// GetUserProfile retrieves user profile information
+func (u *UserHandler) GetUserProfile(c *gin.Context) {
+}
+
+// UpdateUserProfile updates user profile information
+func (u *UserHandler) UpdateUserProfile(c *gin.Context) {
+}
