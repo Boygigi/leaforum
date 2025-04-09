@@ -35,21 +35,35 @@ func (svc *UserService) RegisterUser(ctx context.Context, user domain.User) erro
 }
 
 // LoginUser logs in a user
-func (svc *UserService) LoginUser(ctx context.Context, user domain.User) error {
+func (svc *UserService) LoginUser(ctx context.Context, user domain.User) (domain.User, error) {
 	// Retrieve the user from the database
 	dbUser, err := svc.repo.GetByEmail(ctx, user.Email)
 	if err != nil {
 		if err == repository.ErrUserNotFound {
-			return ErrUserInvalidEmailOrPassword // User not found
+			return domain.User{}, ErrUserInvalidEmailOrPassword // User not found
 		}
-		return err
+		return domain.User{}, err
 	}
 
 	// Compare the password with the hashed password
 	err = bcrypt.CompareHashAndPassword([]byte(dbUser.Password), []byte(user.Password))
 	if err != nil {
-		return ErrUserInvalidEmailOrPassword // Password does not match
+		return domain.User{}, ErrUserInvalidEmailOrPassword // Password does not match
 	}
 
-	return nil // Password matches
+	return dbUser, nil // Password matches
+}
+
+// GetUserProfile retrieves the user profile
+func (svc *UserService) GetUserProfile(ctx context.Context, userID int64) (domain.User, error) {
+	// Retrieve the user from the database
+	user, err := svc.repo.GetByID(ctx, userID)
+	if err != nil {
+		if err == repository.ErrUserNotFound {
+			return domain.User{}, ErrUserInvalidEmailOrPassword // User not found
+		}
+		return domain.User{}, err
+	}
+
+	return user, nil // User found
 }

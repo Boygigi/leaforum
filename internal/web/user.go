@@ -3,6 +3,7 @@ package web
 import (
 	"regexp"
 
+	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/inannan423/leaforum/internal/domain"
 	"github.com/inannan423/leaforum/internal/service"
@@ -23,7 +24,6 @@ func (u *UserHandler) RegisterUserRoutes(server *gin.Engine) {
 	users := server.Group("/users")
 	users.POST("/register", u.RegisterUser)
 	users.POST("/login", u.LoginUser)
-	users.GET("/logout", u.LogoutUser)
 	users.GET("/profile", u.GetUserProfile)
 	users.POST("/edit", u.UpdateUserProfile)
 }
@@ -118,7 +118,7 @@ func (u *UserHandler) LoginUser(c *gin.Context) {
 		return
 	}
 
-	err := u.svc.LoginUser(c, domain.User{
+	user, err := u.svc.LoginUser(c, domain.User{
 		Email:    req.Email,
 		Password: req.Password,
 	})
@@ -130,15 +130,36 @@ func (u *UserHandler) LoginUser(c *gin.Context) {
 		return
 	}
 
-	c.JSON(200, gin.H{"message": "Login successful"})
-}
+	// If login is successful, set session or token here
+	session := sessions.Default(c)
+	session.Set("userID", user.ID)
+	if err := session.Save(); err != nil {
+		c.JSON(500, gin.H{"error": "Failed to save session"})
+		return
+	}
 
-// LogoutUser handles user logout
-func (u *UserHandler) LogoutUser(c *gin.Context) {
+	c.JSON(200, gin.H{"message": "Login successful"})
 }
 
 // GetUserProfile retrieves user profile information
 func (u *UserHandler) GetUserProfile(c *gin.Context) {
+	userID := c.MustGet("userID")
+	if userID == nil {
+		c.JSON(401, gin.H{"error": "Unauthorized"})
+		return
+	}
+	user, err := u.svc.GetUserProfile(c, userID.(int64))
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to retrieve user profile"})
+		return
+	}
+
+	c.JSON(200, domain.User{
+		ID:       user.ID,
+		Email:    user.Email,
+		CreateAt: user.CreateAt,
+		UpdateAt: user.UpdateAt,
+	})
 }
 
 // UpdateUserProfile updates user profile information

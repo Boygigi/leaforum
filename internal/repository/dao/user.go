@@ -55,3 +55,14 @@ func (ud *UserDAO) GetByEmail(ctx context.Context, email string) (User, error) {
 	}
 	return user, nil
 }
+
+// GetByID retrieves a user by ID from the database
+// It returns the user and an error if the retrieval fails.
+func (ud *UserDAO) GetByID(ctx context.Context, id int64) (User, error) {
+	var user User
+	err := ud.db.WithContext(ctx).Where("id = ?", id).First(&user).Error
+	if err != nil {
+		return User{}, err
+	}
+	return user, nil
+}

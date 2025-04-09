@@ -5,11 +5,14 @@ import (
 	"strings"
 
 	"github.com/gin-contrib/cors"
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/dao"
 	"github.com/inannan423/leaforum/internal/service"
 	"github.com/inannan423/leaforum/internal/web"
+	"github.com/inannan423/leaforum/internal/web/middleware"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -32,7 +35,6 @@ func main() {
 	u := web.NewUserHandler(svc)
 
 	server := gin.Default()
-	u.RegisterUserRoutes(server)
 
 	server.Use(cors.New(cors.Config{
 		AllowCredentials: true,                                         // Allow user to send cookies
@@ -48,6 +50,13 @@ func main() {
 		MaxAge: 300,
 	}))
 
+	// Set up session management
+	store := cookie.NewStore([]byte("secret"))
+	server.Use(sessions.Sessions("leaforum_sessions", store))
+	server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
+
+	u.RegisterUserRoutes(server)
+
 	logo := `
  **       ********     **     ********   *******   *******   **     ** ****     ****
 /**      /**/////     ****   /**/////   **/////** /**////** /**    /**/**/**   **/**
@@ -59,7 +68,7 @@ func main() {
 //////// //////// //      // //         ///////   //     //  ///////  //         // `
 
 	fmt.Println(logo)
-	fmt.Println("🍂 Welcome to Leaforum")
+	fmt.Println("🍂 Welcome to Leaforum 🚀")
 
 	// Run the server on port 8080
 	if err := server.Run(":8080"); err != nil {
