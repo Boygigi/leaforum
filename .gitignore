@@ -31,3 +31,6 @@ go.work
 
 # air tmp
 tmp
+
+# Executable for the Linux build
+leaforum-linux-amd64

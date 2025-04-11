@@ -1,0 +1,17 @@
+# kubectl apply -f k8s-service.yaml
+# kubectl get services
+apiVersion: v1
+kind: Service
+metadata:
+  name: leaforum-service
+  labels:
+    app: leaforum
+spec:
+  selector:
+    app: leaforum
+  ports:
+    - port: 80
+      name: http
+      targetPort: 8080
+      protocol: TCP
+  type: LoadBalancer

@@ -1,0 +1,22 @@
+# kubectl apply -f k8s-deployment.yaml
+# kubectl get deployments
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leaforum
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: leaforum
+  # template for the deployment
+  template:
+    metadata:
+      labels:
+        app: leaforum
+    spec:
+      containers:
+        - name: leaforum
+          image: leaforum:latest
+          ports:
+            - containerPort: 8080
