@@ -80,6 +80,14 @@ func (b *LoginJWTMiddlewareBuilder) Build() gin.HandlerFunc {
 			return
 		}
 
+		// Check if the user agent matches, this is an additional security measure
+		// to prevent token theft and replay attacks
+		if claims.UserAgent != c.Request.UserAgent() {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "User agent does not match"})
+			c.Abort()
+			return
+		}
+
 		// Set userID in the context for later use
 		c.Set("userID", claims.UserID)
 		c.Set("claims", claims)

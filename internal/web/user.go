@@ -175,7 +175,8 @@ func (u *UserHandler) LoginUserJWT(c *gin.Context) {
 	}
 
 	claims := UserClaims{
-		UserID: user.ID,
+		UserID:    user.ID,
+		UserAgent: c.Request.UserAgent(), // User agent string for additional security
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)), // Token expiration time
 		},
@@ -311,6 +312,7 @@ func (u *UserHandler) LogoutUser(c *gin.Context) {
 }
 
 type UserClaims struct {
-	UserID int64 `json:"userID"`
+	UserID    int64
+	UserAgent string // User agent string, to be used for additional security
 	jwt.RegisteredClaims
 }
