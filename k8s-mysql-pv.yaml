@@ -1,0 +1,13 @@
+apiVersion: v1
+# Volume in Kubernetes
+kind: PersistentVolume
+metadata:
+  name: local-pv
+spec:
+  storageClassName: mysql-pv
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/mnt/live"

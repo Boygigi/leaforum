@@ -18,5 +18,6 @@ spec:
       containers:
         - name: leaforum
           image: leaforum:latest
+          imagePullPolicy: Never
           ports:
             - containerPort: 8080
