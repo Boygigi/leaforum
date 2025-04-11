@@ -2,9 +2,11 @@ package web
 
 import (
 	"regexp"
+	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/inannan423/leaforum/internal/domain"
 	"github.com/inannan423/leaforum/internal/service"
 )
@@ -23,10 +25,10 @@ func (u *UserHandler) RegisterUserRoutes(server *gin.Engine) {
 	// Register user-related routes
 	users := server.Group("/users")
 	users.POST("/register", u.RegisterUser)
-	users.POST("/login", u.LoginUser)
+	users.POST("/login", u.LoginUserJWT)
 	users.GET("/profile", u.GetUserProfile)
 	users.POST("/edit", u.UpdateUserProfile)
-	users.POST("/delete", u.DeleteUser)
+	users.POST("/delete", u.DeleteUserJWT)
 	users.GET("/logout", u.LogoutUser)
 }
 
@@ -148,6 +150,56 @@ func (u *UserHandler) LoginUser(c *gin.Context) {
 	c.JSON(200, gin.H{"message": "Login successful"})
 }
 
+// LoginUserJWT handles user login with JWT
+func (u *UserHandler) LoginUserJWT(c *gin.Context) {
+	type LoginRequest struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	var req LoginRequest
+	if err := c.Bind(&req); err != nil {
+		return
+	}
+
+	user, err := u.svc.LoginUser(c, domain.User{
+		Email:    req.Email,
+		Password: req.Password,
+	})
+	if err == service.ErrUserInvalidEmailOrPassword {
+		c.JSON(401, gin.H{"error": "Invalid email or password"})
+		return
+	} else if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to login"})
+		return
+	}
+
+	claims := UserClaims{
+		UserID: user.ID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)), // Token expiration time
+		},
+	}
+
+	// If login is successful, generate JWT token
+	// Create a new JWT token with the user ID as a claim
+	// The signing method is HMAC SHA256
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"userID": user.ID,
+	})
+
+	// Sign the token with a secret key
+	tokenString, err := token.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
+
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to generate token"})
+		return
+	}
+	// Set the token in the response header
+	c.Header("x-jwt-token", tokenString)
+	c.JSON(200, gin.H{"message": "Login successful"})
+}
+
 // GetUserProfile retrieves user profile information
 func (u *UserHandler) GetUserProfile(c *gin.Context) {
 	userID := c.MustGet("userID")
@@ -231,6 +283,23 @@ func (u *UserHandler) DeleteUser(c *gin.Context) {
 	c.JSON(200, gin.H{"message": "User account deleted successfully"})
 }
 
+// DeleteUserJWT deletes a user account using JWT
+func (u *UserHandler) DeleteUserJWT(c *gin.Context) {
+	userID := c.MustGet("userID")
+	if userID == nil {
+		c.JSON(401, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	err := u.svc.DeleteUser(c, userID.(int64))
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to delete user"})
+		return
+	}
+
+	c.JSON(200, gin.H{"message": "User account deleted successfully"})
+}
+
 // LogoutUser handles user logout
 func (u *UserHandler) LogoutUser(c *gin.Context) {
 	session := sessions.Default(c)
@@ -241,4 +310,9 @@ func (u *UserHandler) LogoutUser(c *gin.Context) {
 	}
 
 	c.JSON(200, gin.H{"message": "Logout successful"})
+}
+
+type UserClaims struct {
+	UserID int64 `json:"userID"`
+	jwt.RegisteredClaims
 }
