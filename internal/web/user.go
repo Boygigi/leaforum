@@ -184,9 +184,7 @@ func (u *UserHandler) LoginUserJWT(c *gin.Context) {
 	// If login is successful, generate JWT token
 	// Create a new JWT token with the user ID as a claim
 	// The signing method is HMAC SHA256
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"userID": user.ID,
-	})
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
 	// Sign the token with a secret key
 	tokenString, err := token.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))

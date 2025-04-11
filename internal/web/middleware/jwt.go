@@ -47,45 +47,65 @@ func (b *LoginJWTMiddlewareBuilder) Build() gin.HandlerFunc {
 			return
 		}
 
-		tokenString := tokenHeader[len("Bearer "):]
-		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-			// Validate the algorithm
-			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, http.ErrNotSupported
-			}
-			// Return the secret key for validation
-			return []byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"), nil
-		})
-		if err != nil {
-			fmt.Println("Error parsing token:", err)
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization token"})
-			c.Abort()
-			return
-		}
-		var claims web.UserClaims
-		// token.Valid is true if the token is valid including expiration
-		if claims, ok := token.Claims.(web.UserClaims); ok && token.Valid {
-			// Set userID in the context for later use
-			c.Set("userID", claims.UserID)
-			c.Set("claims", claims)
-		} else {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization token"})
+		// Make sure the header starts with "Bearer "
+		if len(tokenHeader) < 7 || tokenHeader[:7] != "Bearer " {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authorization header must start with Bearer"})
 			c.Abort()
 			return
 		}
 
+		tokenString := tokenHeader[7:]
+
+		// Use ParseWithClaims instead of Parse
+		claims := &web.UserClaims{}
+		token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
+			// Validate the algorithm
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			}
+			// Return the secret key for validation
+			return []byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"), nil
+		})
+
+		if err != nil {
+			fmt.Println("Error parsing token:", err)
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization token", "details": err.Error()})
+			c.Abort()
+			return
+		}
+
+		if !token.Valid {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Token is not valid"})
+			c.Abort()
+			return
+		}
+
+		// Set userID in the context for later use
+		c.Set("userID", claims.UserID)
+		c.Set("claims", claims)
+
 		now := time.Now()
 		// Check if the token is expired, if so, prolong the expiration time
-		if claims.ExpiresAt.Time.Sub(now) < 60*time.Second {
+		// 先检查 ExpiresAt 是否为 nil
+		if claims.ExpiresAt != nil && claims.ExpiresAt.Time.Sub(now) < 60*time.Second {
 			// Prolong the expiration time of the token
-			claims.ExpiresAt = jwt.NewNumericDate(claims.ExpiresAt.Time.Add(24 * time.Hour))
-			tokenString, err = token.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
+			newClaims := &web.UserClaims{
+				UserID: claims.UserID,
+				RegisteredClaims: jwt.RegisteredClaims{
+					ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+				},
+			}
+
+			newToken := jwt.NewWithClaims(jwt.SigningMethodHS256, newClaims)
+			newTokenString, err := newToken.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
+
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate new token"})
 				c.Abort()
 				return
 			}
-			c.Header("x-jwt-token", tokenString)
+
+			c.Header("x-jwt-token", newTokenString)
 		}
 
 		c.Next()
