@@ -10,4 +10,7 @@ spec:
   accessModes:
     - ReadWriteOnce
   hostPath:
-    path: "/mnt/live"
+    path: "/mnt/data/mysql"
+  # persistentVolumeReclaimPolicy manages the lifecycle of the volume
+  # when the PersistentVolumeClaim is deleted.
+  persistentVolumeReclaimPolicy: Delete

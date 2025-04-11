@@ -1,0 +1,20 @@
+# cleaner is a Kubernetes Pod that runs a command to clean up MySQL data
+# If you face issues with creating a MySQL Pod, you can use this cleaner Pod to remove the data
+# and start fresh.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mysql-cleaner
+spec:
+  containers:
+    - name: cleaner
+      image: alpine
+      command: ['sh', '-c', 'rm -rf /var/lib/mysql/* && sleep 3600']
+      volumeMounts:
+        - name: mysql-storage
+          mountPath: /var/lib/mysql
+  volumes:
+    - name: mysql-storage
+      persistentVolumeClaim:
+        claimName: mysql-pvc
+  restartPolicy: Never
