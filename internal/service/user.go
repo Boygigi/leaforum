@@ -67,3 +67,35 @@ func (svc *UserService) GetUserProfile(ctx context.Context, userID int64) (domai
 
 	return user, nil // User found
 }
+
+// UpdateUserProfile updates the user profile
+func (svc *UserService) UpdateUserProfile(ctx context.Context, user domain.User) error {
+	// Encrypt the password if it is provided
+	if user.Password != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		user.Password = string(hash)
+	}
+
+	if user.Email == "" {
+		return errors.New("email cannot be empty")
+	}
+
+	return svc.repo.Update(ctx, user)
+}
+
+// DeleteUser deletes a user
+func (svc *UserService) DeleteUser(ctx context.Context, userID int64) error {
+	// Delete the user from the database
+	err := svc.repo.Delete(ctx, userID)
+	if err != nil {
+		if err == repository.ErrUserNotFound {
+			return ErrUserInvalidEmailOrPassword // User not found
+		}
+		return err
+	}
+
+	return nil // User deleted successfully
+}

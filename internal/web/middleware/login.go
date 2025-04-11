@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -45,13 +46,62 @@ func (b *LoginMiddlewareBuilder) Build() gin.HandlerFunc {
 			c.Next()
 			return
 		}
+
 		session := sessions.Default(c)
 		userID := session.Get("userID")
+
 		if userID == nil {
 			c.AbortWithStatus(http.StatusUnauthorized)
 			return
 		}
+
+		// Set userID in the context for later use
 		c.Set("userID", userID)
+
+		now := time.Now().UnixMilli()
+		updateTime := session.Get("updateTime")
+
+		// The first time the session is created, set the updateTime
+		if updateTime == nil {
+			session.Set("updateTime", now)
+			session.Set("userID", userID)
+			session.Options(sessions.Options{
+				MaxAge: 60 * 1000, // Session expiration time in seconds
+			})
+			if err := session.Save(); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save session"})
+				c.Abort()
+				return
+			}
+			c.Next()
+			return
+		}
+
+		// Check if updateTime is an int64
+		updateTimeInt, ok := updateTime.(int64)
+		if !ok {
+			session.Set("updateTime", now)
+			session.Set("userID", userID)
+			if err := session.Save(); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save session"})
+				c.Abort()
+				return
+			}
+			c.Next()
+			return
+		}
+
+		// Check if the session is expired
+		if now-updateTimeInt > 60*1000 {
+			session.Set("updateTime", now)
+			session.Set("userID", userID)
+			if err := session.Save(); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save session"})
+				c.Abort()
+				return
+			}
+		}
+
 		c.Next()
 	}
 }

@@ -26,6 +26,8 @@ func (u *UserHandler) RegisterUserRoutes(server *gin.Engine) {
 	users.POST("/login", u.LoginUser)
 	users.GET("/profile", u.GetUserProfile)
 	users.POST("/edit", u.UpdateUserProfile)
+	users.POST("/delete", u.DeleteUser)
+	users.GET("/logout", u.LogoutUser)
 }
 
 // RegisterUser handles user registration
@@ -70,6 +72,8 @@ func (u *UserHandler) RegisterUser(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "Failed to register user"})
 		return
 	}
+
+	c.JSON(200, gin.H{"message": "User registered successfully"})
 }
 
 // Helper functions for password validation
@@ -133,6 +137,9 @@ func (u *UserHandler) LoginUser(c *gin.Context) {
 	// If login is successful, set session or token here
 	session := sessions.Default(c)
 	session.Set("userID", user.ID)
+	session.Options(sessions.Options{
+		MaxAge: 60 * 1000, // Session expiration time in seconds
+	})
 	if err := session.Save(); err != nil {
 		c.JSON(500, gin.H{"error": "Failed to save session"})
 		return
@@ -154,7 +161,14 @@ func (u *UserHandler) GetUserProfile(c *gin.Context) {
 		return
 	}
 
-	c.JSON(200, domain.User{
+	type UserProfileResponse struct {
+		ID       int64  `json:"id"`
+		Email    string `json:"email"`
+		CreateAt int64  `json:"createAt"`
+		UpdateAt int64  `json:"updateAt"`
+	}
+
+	c.JSON(200, UserProfileResponse{
 		ID:       user.ID,
 		Email:    user.Email,
 		CreateAt: user.CreateAt,
@@ -164,4 +178,67 @@ func (u *UserHandler) GetUserProfile(c *gin.Context) {
 
 // UpdateUserProfile updates user profile information
 func (u *UserHandler) UpdateUserProfile(c *gin.Context) {
+	type UpdateRequest struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	var req UpdateRequest
+	if err := c.Bind(&req); err != nil {
+		return
+	}
+
+	userID := c.MustGet("userID")
+	if userID == nil {
+		c.JSON(401, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	err := u.svc.UpdateUserProfile(c, domain.User{
+		ID:       userID.(int64),
+		Email:    req.Email,
+		Password: req.Password,
+	})
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to update user profile"})
+		return
+	}
+
+	c.JSON(200, gin.H{"message": "User profile updated successfully"})
+}
+
+// DeleteUser deletes a user account
+func (u *UserHandler) DeleteUser(c *gin.Context) {
+	userID := c.MustGet("userID")
+	if userID == nil {
+		c.JSON(401, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	err := u.svc.DeleteUser(c, userID.(int64))
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to delete user"})
+		return
+	}
+
+	session := sessions.Default(c)
+	session.Delete("userID")
+	if err := session.Save(); err != nil {
+		c.JSON(500, gin.H{"error": "Failed to save session"})
+		return
+	}
+
+	c.JSON(200, gin.H{"message": "User account deleted successfully"})
+}
+
+// LogoutUser handles user logout
+func (u *UserHandler) LogoutUser(c *gin.Context) {
+	session := sessions.Default(c)
+	session.Delete("userID")
+	if err := session.Save(); err != nil {
+		c.JSON(500, gin.H{"error": "Failed to save session"})
+		return
+	}
+
+	c.JSON(200, gin.H{"message": "Logout successful"})
 }

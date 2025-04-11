@@ -28,3 +28,6 @@ go.work
 
 # VScode project files
 .vscode/
+
+# air tmp
+tmp

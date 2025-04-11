@@ -66,3 +66,22 @@ func (ud *UserDAO) GetByID(ctx context.Context, id int64) (User, error) {
 	}
 	return user, nil
 }
+
+// Update updates a user in the database
+func (ud *UserDAO) Update(ctx context.Context, user User) error {
+	user.UpdateAt = time.Now().UnixMilli()
+	err := ud.db.WithContext(ctx).Model(&user).Where("id = ?", user.ID).Updates(user).Error
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+// Delete deletes a user from the database
+func (ud *UserDAO) Delete(ctx context.Context, id int64) error {
+	err := ud.db.WithContext(ctx).Delete(&User{}, id).Error
+	if err != nil {
+		return err
+	}
+	return nil
+}

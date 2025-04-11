@@ -42,6 +42,8 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (domain.U
 		ID:       user.ID,
 		Email:    user.Email,
 		Password: user.Password,
+		CreateAt: user.CreateAt,
+		UpdateAt: user.UpdateAt,
 	}, nil
 }
 
@@ -59,5 +61,21 @@ func (r *UserRepository) GetByID(ctx context.Context, id int64) (domain.User, er
 		ID:       user.ID,
 		Email:    user.Email,
 		Password: user.Password,
+		CreateAt: user.CreateAt,
+		UpdateAt: user.UpdateAt,
 	}, nil
+}
+
+// Update updates a user in the database
+func (r *UserRepository) Update(ctx context.Context, u domain.User) error {
+	return r.dao.Update(ctx, dao.User{
+		ID:       u.ID,
+		Email:    u.Email,
+		Password: u.Password,
+	})
+}
+
+// Delete deletes a user from the database
+func (r *UserRepository) Delete(ctx context.Context, id int64) error {
+	return r.dao.Delete(ctx, id)
 }

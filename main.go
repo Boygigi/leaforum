@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-contrib/sessions"
-	"github.com/gin-contrib/sessions/cookie"
+	"github.com/gin-contrib/sessions/redis"
 	"github.com/gin-gonic/gin"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/dao"
@@ -50,8 +50,15 @@ func main() {
 		MaxAge: 300,
 	}))
 
-	// Set up session management
-	store := cookie.NewStore([]byte("secret"))
+	// Set up session management, 16 is the maximum number of connections
+	// tcp is the protocol, localhost:6379 is the address of the Redis server
+	// "" is the password, "" is the database name, and the last two are the secret keys
+	// The secret keys are used to encrypt the session data: Authentication Key、Encryption Key
+	// The session data is stored in Redis, which is a key-value store
+	store, err := redis.NewStore(16, "tcp", "localhost:6379", "", "", []byte("Dg1d3KROzSj8xU38wgX4iwafeKeeoab6"), []byte("G3OU5HfQh0PR1o3gJxTL2URBySxSkhrx"))
+	if err != nil {
+		panic("failed to create redis store")
+	}
 	server.Use(sessions.Sessions("leaforum_sessions", store))
 	server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
 
