@@ -21,7 +21,8 @@ import (
 )
 
 func main() {
-	db, err := gorm.Open(mysql.Open("root:root@tcp(localhost:3306)/leaforum"), &gorm.Config{})
+	// Connect to the MySQL database (on Kubernetes, the service name is leaforum)
+	db, err := gorm.Open(mysql.Open("root:root@tcp(mysql-service:3306)/leaforum"), &gorm.Config{})
 	if err != nil {
 		// If error occurs, panic and exit the program
 		panic("failed to connect to database")
@@ -69,7 +70,8 @@ func main() {
 	server.Use(middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
 
 	redisClient := redis.NewClient(&redis.Options{
-		Addr: "localhost:6379",
+		// Addr: "localhost:6379",
+		Addr: "redis-service:6379", // Redis server address
 	})
 
 	if err := redisClient.Ping(context.Background()).Err(); err != nil {

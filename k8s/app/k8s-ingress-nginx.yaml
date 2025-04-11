@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: leaforum-nginx-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    # Beacuse we dont have a domain name, we will use the host to mock the domain name
+    # Open the terminal and vim the /etc/hosts file
+    # Add the following line to the file
+    # 127.0.0.1 leaforum.tech
+    # Save the file and exit
+    - host: leaforum.tech
+      http:
+        paths:
+          - backend:
+              service:
+                name: leaforum-service
+                port:
+                  number: 80
+            # If the route's prefix is /, forward all traffic to the backend service
+            pathType: Prefix
+            path: /
