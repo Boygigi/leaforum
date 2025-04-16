@@ -3,9 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -14,7 +12,6 @@ import (
 	"github.com/inannan423/leaforum/internal/service"
 	"github.com/inannan423/leaforum/internal/web"
 	"github.com/inannan423/leaforum/internal/web/middleware"
-	"github.com/inannan423/leaforum/pkg/ratelimit"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -22,7 +19,8 @@ import (
 
 func main() {
 	// Connect to the MySQL database (on Kubernetes, the service name is leaforum)
-	db, err := gorm.Open(mysql.Open("root:root@tcp(mysql-service:3306)/leaforum"), &gorm.Config{})
+	db, err := gorm.Open(mysql.Open("root:root@tcp(localhost:3306)/leaforum"), &gorm.Config{})
+	// db, err := gorm.Open(mysql.Open("root:root@tcp(mysql-service:3306)/leaforum"), &gorm.Config{})
 	if err != nil {
 		// If error occurs, panic and exit the program
 		panic("failed to connect to database")
@@ -70,36 +68,36 @@ func main() {
 	server.Use(middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
 
 	redisClient := redis.NewClient(&redis.Options{
-		// Addr: "localhost:6379",
-		Addr: "redis-service:6379", // Redis server address
+		Addr: "localhost:6379",
+		// Addr: "redis-service:6379", // Redis server address
 	})
 
 	if err := redisClient.Ping(context.Background()).Err(); err != nil {
 		panic("failed to connect to Redis")
 	}
 
-	// Set up rate limiting middleware
-	// Create a sliding window rate limiter that allows a maximum of 100 requests per minute per IP
-	limiter := ratelimit.NewRedisSlidingWindowLimiter(redisClient, time.Minute, 200)
+	// // Set up rate limiting middleware
+	// // Create a sliding window rate limiter that allows a maximum of 100 requests per minute per IP
+	// limiter := ratelimit.NewRedisSlidingWindowLimiter(redisClient, time.Minute, 200)
 
-	// Register the rate limiting middleware
-	server.Use(func(c *gin.Context) {
-		// Get the client IP address as the key for rate limiting
-		key := c.ClientIP()
-		// Apply the rate limiting logic
-		limited, err := limiter.Limit(c.Request.Context(), key)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Rate limit check failed"})
-			c.Abort()
-			return
-		}
-		if limited {
-			c.JSON(http.StatusTooManyRequests, gin.H{"error": "Too many requests"})
-			c.Abort()
-			return
-		}
-		c.Next()
-	})
+	// // Register the rate limiting middleware
+	// server.Use(func(c *gin.Context) {
+	// 	// Get the client IP address as the key for rate limiting
+	// 	key := c.ClientIP()
+	// 	// Apply the rate limiting logic
+	// 	limited, err := limiter.Limit(c.Request.Context(), key)
+	// 	if err != nil {
+	// 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Rate limit check failed"})
+	// 		c.Abort()
+	// 		return
+	// 	}
+	// 	if limited {
+	// 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Too many requests"})
+	// 		c.Abort()
+	// 		return
+	// 	}
+	// 	c.Next()
+	// })
 
 	// Register routes after setting up middleware
 	u.RegisterUserRoutes(server)
