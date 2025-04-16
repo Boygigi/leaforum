@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/inannan423/leaforum/internal/repository"
+	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
 	"github.com/inannan423/leaforum/internal/service"
 	"github.com/inannan423/leaforum/internal/web"
@@ -32,7 +34,22 @@ func main() {
 	}
 
 	ud := dao.NewUserDAO(db)
-	repo := repository.NewUserRepository(ud)
+	// Initialize the cache
+	// Initialize Redis client
+	redisClient := redis.NewClient(&redis.Options{
+		Addr: "localhost:6379",
+		// Addr: "redis-service:6379", // Redis server address for Kubernetes
+	})
+
+	// Test Redis connection
+	if err := redisClient.Ping(context.Background()).Err(); err != nil {
+		panic("failed to connect to Redis: " + err.Error())
+	}
+
+	// Initialize the cache with a 15-minute expiration time
+	cache := cache.NewUserCache(redisClient, 15*time.Minute)
+
+	repo := repository.NewUserRepository(ud, cache)
 	svc := service.NewUserService(repo)
 	u := web.NewUserHandler(svc)
 
@@ -66,11 +83,6 @@ func main() {
 	// server.Use(sessions.Sessions("leaforum_sessions", store))
 	// server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
 	server.Use(middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
-
-	redisClient := redis.NewClient(&redis.Options{
-		Addr: "localhost:6379",
-		// Addr: "redis-service:6379", // Redis server address
-	})
 
 	if err := redisClient.Ping(context.Background()).Err(); err != nil {
 		panic("failed to connect to Redis")

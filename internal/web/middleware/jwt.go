@@ -92,6 +92,8 @@ func (b *LoginJWTMiddlewareBuilder) Build() gin.HandlerFunc {
 		c.Set("userID", claims.UserID)
 		c.Set("claims", claims)
 
+		fmt.Println("User ID:", claims.UserID)
+
 		now := time.Now()
 		// Check if the token is expired, if so, prolong the expiration time
 		// 先检查 ExpiresAt 是否为 nil
