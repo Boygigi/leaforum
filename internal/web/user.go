@@ -13,12 +13,13 @@ import (
 
 // UserHandler is a struct that handles user-related requests
 type UserHandler struct {
-	svc *service.UserService
+	codeSvc *service.CodeService
+	svc     *service.UserService
 }
 
 // NewUserHandler creates a new UserHandler instance
-func NewUserHandler(svc *service.UserService) *UserHandler {
-	return &UserHandler{svc: svc}
+func NewUserHandler(svc *service.UserService, codeSvc *service.CodeService) *UserHandler {
+	return &UserHandler{svc: svc, codeSvc: codeSvc}
 }
 
 func (u *UserHandler) RegisterUserRoutes(server *gin.Engine) {
@@ -30,6 +31,46 @@ func (u *UserHandler) RegisterUserRoutes(server *gin.Engine) {
 	users.POST("/edit", u.UpdateUserProfile)
 	users.POST("/delete", u.DeleteUserJWT)
 	users.GET("/logout", u.LogoutUser)
+	// Send a sms code
+	users.POST("/sms/send", u.SendSMS)
+	// Verify the sms code
+	// users.POST("/sms/verify", u.VerifySMS)
+}
+
+// SendSMS handles sending an SMS code
+func (u *UserHandler) SendSMS(c *gin.Context) {
+	const biz = "register"
+
+	type SendSMSRequest struct {
+		Phone string `json:"phone"`
+	}
+
+	var req SendSMSRequest
+
+	// Bind will parse the req according to the body type
+	// If error occurs, it will return a 400 Bad Request
+	if err := c.Bind(&req); err != nil {
+		return
+	}
+
+	// Validate phone number format
+	const phoneRegexPattern = `^\+?[1-9]\d{1,14}$`
+	if ok, err := regexp.MatchString(phoneRegexPattern, req.Phone); err == nil && !ok {
+		c.JSON(400, gin.H{"error": "Invalid phone number format"})
+		return
+	}
+
+	// Send the SMS code
+	err := u.codeSvc.Send(c, req.Phone, biz)
+	if err != nil {
+		if err == service.ErrCodeSentTooManyTimes {
+			c.JSON(429, gin.H{"error": "Too many requests"})
+			return
+		}
+		c.JSON(500, gin.H{"error": "Failed to send SMS"})
+		return
+	}
+	c.JSON(200, gin.H{"message": "SMS code sent successfully"})
 }
 
 // RegisterUser handles user registration

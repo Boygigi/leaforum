@@ -12,6 +12,7 @@ import (
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
 	"github.com/inannan423/leaforum/internal/service"
+	"github.com/inannan423/leaforum/internal/service/sms/memory"
 	"github.com/inannan423/leaforum/internal/web"
 	"github.com/inannan423/leaforum/internal/web/middleware"
 	"github.com/redis/go-redis/v9"
@@ -47,11 +48,38 @@ func main() {
 	}
 
 	// Initialize the cache with a 15-minute expiration time
-	cache := cache.NewUserCache(redisClient, 15*time.Minute)
+	userCache := cache.NewUserCache(redisClient, 15*time.Minute)
 
-	repo := repository.NewUserRepository(ud, cache)
+	codeCache := cache.NewCodeCache(redisClient)
+
+	// // Initialize the Tencent Cloud SMS client
+	// credential := common.NewCredential(
+	// 	"YOUR_SECRET_ID",
+	// 	"YOUR_SECRET_KEY",
+	// )
+
+	// // Create SMS client profile
+	// clientProfile := profile.NewClientProfile()
+	// clientProfile.HttpProfile.Endpoint = "sms.tencentcloudapi.com"
+
+	// // Create Tencent Cloud SMS client
+	// smsClient, err := tcSms.NewClient(credential, "ap-guangzhou", clientProfile)
+	// if err != nil {
+	// 	panic("failed to create SMS client: " + err.Error())
+	// }
+
+	// // Initialize SMS service with Tencent Cloud App ID and SMS signature
+	// smsSvc := tencent.NewTencentSMSService(smsClient, "YOUR_SMS_SDK_APPID", "YOUR_SMS_SIGNATURE")
+
+	// Use memory SMS service for testing
+	smsSvc := memory.NewMemorySMSService()
+
+	// Initialize verification code service
+	codeSvc := service.NewCodeService(repository.NewCodeRepository(codeCache), smsSvc)
+
+	repo := repository.NewUserRepository(ud, userCache)
 	svc := service.NewUserService(repo)
-	u := web.NewUserHandler(svc)
+	u := web.NewUserHandler(svc, codeSvc)
 
 	server := gin.Default()
 
@@ -82,7 +110,7 @@ func main() {
 	// }
 	// server.Use(sessions.Sessions("leaforum_sessions", store))
 	// server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
-	server.Use(middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
+	server.Use(middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login").IgnorePaths("/users/register").IgnorePaths("/users/sms/send").Build())
 
 	if err := redisClient.Ping(context.Background()).Err(); err != nil {
 		panic("failed to connect to Redis")

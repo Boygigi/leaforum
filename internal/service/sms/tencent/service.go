@@ -15,7 +15,7 @@ type Service struct {
 }
 
 // NewService creates a new instance of the Tencent SMS service.
-func NewService(client *sms.Client, appId, signature string) *Service {
+func NewTencentSMSService(client *sms.Client, appId, signature string) *Service {
 	return &Service{
 		client:    client,
 		appId:     &appId,

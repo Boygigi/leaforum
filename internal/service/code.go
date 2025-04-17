@@ -17,6 +17,19 @@ type CodeService struct {
 	smsSvc sms.Service
 }
 
+var (
+	// ErrCodeSentTooManyTimes is returned when the verification code is sent too many times
+	ErrCodeSentTooManyTimes = repository.ErrCodeSentTooManyTimes
+)
+
+// NewCodeService creates a new CodeService instance.
+func NewCodeService(repo *repository.CodeRepository, smsSvc sms.Service) *CodeService {
+	return &CodeService{
+		repo:   repo,
+		smsSvc: smsSvc,
+	}
+}
+
 // Send sends an SMS code to a phone number.
 // "biz" is the business type, which can be used to distinguish different types of messages.
 func (svc *CodeService) Send(ctx context.Context, phone string, biz string) error {
