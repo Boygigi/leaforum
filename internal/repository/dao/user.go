@@ -2,6 +2,7 @@ package dao
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -25,8 +26,10 @@ func NewUserDAO(db *gorm.DB) *UserDAO {
 
 // User represents the user table in the database
 type User struct {
-	ID       int64  `gorm:"primaryKey,autoIncrement"`
-	Email    string `gorm:"type:varchar(255);uniqueIndex"`
+	ID int64 `gorm:"primaryKey,autoIncrement"`
+	// sql.NullString is used to allow NULL values in the database
+	Email    sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
+	Phone    sql.NullString `gorm:"type:varchar(20);uniqueIndex"`
 	Password string
 	CreateAt int64
 	UpdateAt int64
@@ -84,4 +87,17 @@ func (ud *UserDAO) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	return nil
+}
+
+// FindByPhone retrieves a user by phone number from the database
+func (ud *UserDAO) FindByPhone(ctx context.Context, phone string) (User, error) {
+	var user User
+	err := ud.db.WithContext(ctx).Where("phone = ?", phone).First(&user).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return User{}, ErrUserNotFound
+		}
+		return User{}, err
+	}
+	return user, nil
 }

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"regexp"
 	"time"
 
@@ -10,6 +11,8 @@ import (
 	"github.com/inannan423/leaforum/internal/domain"
 	"github.com/inannan423/leaforum/internal/service"
 )
+
+const biz = "sms"
 
 // UserHandler is a struct that handles user-related requests
 type UserHandler struct {
@@ -33,13 +36,65 @@ func (u *UserHandler) RegisterUserRoutes(server *gin.Engine) {
 	users.GET("/logout", u.LogoutUser)
 	// Send a sms code
 	users.POST("/sms/send", u.SendSMS)
-	// Verify the sms code
-	// users.POST("/sms/verify", u.VerifySMS)
+	// Login sms
+	users.POST("/login/sms", u.LoginUserSMS)
+}
+
+// LoginUserSMS handles user login with SMS
+func (u *UserHandler) LoginUserSMS(c *gin.Context) {
+	type LoginRequest struct {
+		Phone string `json:"phone"`
+		Code  string `json:"code"`
+	}
+
+	var req LoginRequest
+	if err := c.Bind(&req); err != nil {
+		return
+	}
+
+	// Validate phone number format
+	const phoneRegexPattern = `^\+?[1-9]\d{1,14}$`
+	if ok, err := regexp.MatchString(phoneRegexPattern, req.Phone); err == nil && !ok {
+		c.JSON(400, gin.H{"error": "Invalid phone number format"})
+		return
+	}
+
+	// Validate code format
+	ok, err := u.codeSvc.Verify(c, req.Phone, req.Code, biz)
+	if err != nil {
+		fmt.Println("Error verifying code:", err)
+		c.JSON(500, gin.H{"error": "Failed to verify code"})
+		return
+	}
+
+	user, err := u.svc.FindOrCreateUserByPhone(c, req.Phone)
+	if err != nil {
+		fmt.Println("Error finding or creating user:", err)
+		c.JSON(500, gin.H{"error": "Failed to find or create user"})
+		return
+	}
+
+	token, err := u.setJWTToken(user, c)
+	// If the user is created, set the JWT token
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to generate token"})
+		return
+	}
+
+	// Set the token in the response header
+	c.Header("x-jwt-token", token)
+
+	if !ok {
+		c.JSON(400, gin.H{"error": "Invalid code"})
+		return
+	}
+
+	// Successful login
+	c.JSON(200, gin.H{"message": "Verification successful"})
 }
 
 // SendSMS handles sending an SMS code
 func (u *UserHandler) SendSMS(c *gin.Context) {
-	const biz = "register"
 
 	type SendSMSRequest struct {
 		Phone string `json:"phone"`
@@ -67,6 +122,7 @@ func (u *UserHandler) SendSMS(c *gin.Context) {
 			c.JSON(429, gin.H{"error": "Too many requests"})
 			return
 		}
+		fmt.Println("Error sending SMS:", err)
 		c.JSON(500, gin.H{"error": "Failed to send SMS"})
 		return
 	}
@@ -215,6 +271,19 @@ func (u *UserHandler) LoginUserJWT(c *gin.Context) {
 		return
 	}
 
+	tokenString, err := u.setJWTToken(user, c)
+
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to generate token"})
+		return
+	}
+	// Set the token in the response header
+	c.Header("x-jwt-token", tokenString)
+	c.JSON(200, gin.H{"message": "Login successful"})
+}
+
+// setJWTToken generates a JWT token for the user
+func (*UserHandler) setJWTToken(user domain.User, c *gin.Context) (string, error) {
 	claims := UserClaims{
 		UserID:    user.ID,
 		UserAgent: c.Request.UserAgent(), // User agent string for additional security
@@ -230,14 +299,7 @@ func (u *UserHandler) LoginUserJWT(c *gin.Context) {
 
 	// Sign the token with a secret key
 	tokenString, err := token.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
-
-	if err != nil {
-		c.JSON(500, gin.H{"error": "Failed to generate token"})
-		return
-	}
-	// Set the token in the response header
-	c.Header("x-jwt-token", tokenString)
-	c.JSON(200, gin.H{"message": "Login successful"})
+	return tokenString, err
 }
 
 // GetUserProfile retrieves user profile information

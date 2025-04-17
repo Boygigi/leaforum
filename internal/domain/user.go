@@ -7,4 +7,5 @@ type User struct {
 	Password string
 	CreateAt int64
 	UpdateAt int64
+	Phone    string
 }

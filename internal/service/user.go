@@ -99,3 +99,29 @@ func (svc *UserService) DeleteUser(ctx context.Context, userID int64) error {
 
 	return nil // User deleted successfully
 }
+
+// FindOrCreateUserByPhone finds a user by phone number or creates a new user if not found
+func (svc *UserService) FindOrCreateUserByPhone(ctx context.Context, phone string) (domain.User, error) {
+	// Check if the user exists
+	user, err := svc.repo.GetByPhone(ctx, phone)
+	if err == nil {
+		return user, nil // User found successfully
+	}
+
+	if err != repository.ErrUserNotFound {
+		return domain.User{}, err // Return if it's an unexpected error
+	}
+
+	// Create a new user if not found
+	err = svc.repo.Create(ctx, domain.User{
+		Phone: phone,
+	})
+
+	if err != nil {
+		return domain.User{}, err // Return error if user creation fails
+	}
+
+	// master inconsistency problem may occur
+	// TODO: handle master inconsistency problem
+	return svc.repo.GetByPhone(ctx, phone) // Return the newly created user
+}

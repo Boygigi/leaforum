@@ -21,6 +21,7 @@ import (
 )
 
 func main() {
+	fmt.Println("🍂 Welcome to Leaforum 🚀")
 	// Connect to the MySQL database (on Kubernetes, the service name is leaforum)
 	db, err := gorm.Open(mysql.Open("root:root@tcp(localhost:3306)/leaforum"), &gorm.Config{})
 	// db, err := gorm.Open(mysql.Open("root:root@tcp(mysql-service:3306)/leaforum"), &gorm.Config{})
@@ -110,7 +111,7 @@ func main() {
 	// }
 	// server.Use(sessions.Sessions("leaforum_sessions", store))
 	// server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
-	server.Use(middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login").IgnorePaths("/users/register").IgnorePaths("/users/sms/send").Build())
+	server.Use(middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login", "/users/login/sms", "/users/register", "/users/sms/send").Build())
 
 	if err := redisClient.Ping(context.Background()).Err(); err != nil {
 		panic("failed to connect to Redis")
@@ -157,7 +158,6 @@ func main() {
 `
 
 	fmt.Println(logo)
-	fmt.Println("🍂 Welcome to Leaforum 🚀")
 
 	// Run the server on port 8080
 	if err := server.Run(":8080"); err != nil {

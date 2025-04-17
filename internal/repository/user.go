@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"log"
 
 	"github.com/inannan423/leaforum/internal/domain"
@@ -25,10 +26,7 @@ func NewUserRepository(dao *dao.UserDAO, cache *cache.UserCache) *UserRepository
 }
 
 func (r *UserRepository) Create(ctx context.Context, u domain.User) error {
-	return r.dao.Insert(ctx, dao.User{
-		Email:    u.Email,
-		Password: u.Password,
-	})
+	return r.dao.Insert(ctx, r.domainToEntity(u))
 }
 
 // GetByEmail retrieves a user by email from the database
@@ -41,13 +39,7 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (domain.U
 		}
 		return domain.User{}, err
 	}
-	return domain.User{
-		ID:       user.ID,
-		Email:    user.Email,
-		Password: user.Password,
-		CreateAt: user.CreateAt,
-		UpdateAt: user.UpdateAt,
-	}, nil
+	return r.entityToDomain(user), nil
 }
 
 // GetByID retrieves a user by ID from the database
@@ -67,11 +59,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id int64) (domain.User, er
 		return domain.User{}, err
 	}
 
-	user = domain.User{
-		ID:       u.ID,
-		Email:    u.Email,
-		Password: u.Password,
-	}
+	user = r.entityToDomain(u)
 
 	// Store the user in the cache
 	err = r.cache.Set(ctx, user)
@@ -87,16 +75,54 @@ func (r *UserRepository) GetByID(ctx context.Context, id int64) (domain.User, er
 	return user, nil
 }
 
+// GetByPhone retrieves a user by phone number from the database
+func (r *UserRepository) GetByPhone(ctx context.Context, phone string) (domain.User, error) {
+	user, err := r.dao.FindByPhone(ctx, phone)
+	if err != nil {
+		if err == ErrUserNotFound {
+			return domain.User{}, ErrUserNotFound
+		}
+		return domain.User{}, err
+	}
+	return r.entityToDomain(user), nil
+}
+
 // Update updates a user in the database
 func (r *UserRepository) Update(ctx context.Context, u domain.User) error {
-	return r.dao.Update(ctx, dao.User{
-		ID:       u.ID,
-		Email:    u.Email,
-		Password: u.Password,
-	})
+	return r.dao.Update(ctx, r.domainToEntity(u))
 }
 
 // Delete deletes a user from the database
 func (r *UserRepository) Delete(ctx context.Context, id int64) error {
 	return r.dao.Delete(ctx, id)
+}
+
+// domainToEntity converts a domain.User to a User entity
+func (r *UserRepository) domainToEntity(u domain.User) dao.User {
+	return dao.User{
+		ID: u.ID,
+		Email: sql.NullString{
+			String: u.Email,
+			Valid:  u.Email != "",
+		},
+		Phone: sql.NullString{
+			String: u.Phone,
+			Valid:  u.Phone != "",
+		},
+		Password: u.Password,
+		CreateAt: u.CreateAt,
+		UpdateAt: u.UpdateAt,
+	}
+}
+
+// entityToDomain converts a User entity to a domain.User
+func (r *UserRepository) entityToDomain(u dao.User) domain.User {
+	return domain.User{
+		ID:       u.ID,
+		Email:    u.Email.String,
+		Phone:    u.Phone.String,
+		Password: u.Password,
+		CreateAt: u.CreateAt,
+		UpdateAt: u.UpdateAt,
+	}
 }

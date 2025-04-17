@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/service/sms"
@@ -56,6 +57,9 @@ func (svc *CodeService) Verify(ctx context.Context, phone string, code string, b
 
 // generateCode generates a random verification code.
 func (svc *CodeService) generateCode() string {
+	// Use current time as seed for random number generator
+	// This ensures different random numbers each time the function is called
+	rand.Seed(uint64(time.Now().UnixNano()))
 	// Generate a random 6-digit code
 	return fmt.Sprintf("%06d", rand.Intn(1000000))
 }

@@ -34,7 +34,10 @@ func (b *LoginJWTMiddlewareBuilder) IgnorePaths(paths ...string) *LoginJWTMiddle
 // Build creates a new instance of LoginJWTMiddlewareBuilder
 func (b *LoginJWTMiddlewareBuilder) Build() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		fmt.Println(b.paths, "=====")
+		fmt.Println("Processing request for path:", c.Request.URL.Path)
 		if contains(b.paths, c.Request.URL.Path) {
+			fmt.Println("Skipping JWT middleware for path:", c.Request.URL.Path)
 			c.Next()
 			return
 		}
