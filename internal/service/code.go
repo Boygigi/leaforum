@@ -12,6 +12,15 @@ import (
 
 const codeTplId = "1877556"
 
+type CodeServiceInterface interface {
+	// Send sends an SMS code to a phone number.
+	Send(ctx context.Context, phone string, biz string) error
+	// Verify verifies the SMS code sent to a phone number.
+	Verify(ctx context.Context, phone string, code string, biz string) (bool, error)
+	// generateCode generates a random verification code.
+	generateCode() string
+}
+
 // CodeService is an interface for sending SMS codes.
 type CodeService struct {
 	repo   *repository.CodeRepository

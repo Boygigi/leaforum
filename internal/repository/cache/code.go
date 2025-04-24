@@ -17,6 +17,13 @@ var luaSetCode string
 //go:embed lua/verify_code.lua
 var luaVerifyCode string
 
+type CodeRepositoryInterface interface {
+	// Store stores a verification code in the cache
+	Store(ctx context.Context, biz, phone, code string) error
+	// Verify verifies a verification code in the cache
+	Verify(ctx context.Context, biz, phone, code string) (bool, error)
+}
+
 // CodeCache is a struct that represents a cache for storing SMS verification codes.
 type CodeCache struct {
 	client redis.Cmdable

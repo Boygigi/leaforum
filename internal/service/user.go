@@ -14,6 +14,15 @@ var (
 	ErrUserInvalidEmailOrPassword = errors.New("invalid email or password")
 )
 
+type UserServiceInterface interface {
+	RegisterUser(ctx context.Context, user domain.User) error
+	LoginUser(ctx context.Context, user domain.User) (domain.User, error)
+	GetUserProfile(ctx context.Context, userID int64) (domain.User, error)
+	UpdateUserProfile(ctx context.Context, user domain.User) error
+	DeleteUser(ctx context.Context, userID int64) error
+	FindOrCreateUserByPhone(ctx context.Context, phone string) (domain.User, error)
+}
+
 type UserService struct {
 	repo *repository.UserRepository
 }

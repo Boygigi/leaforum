@@ -14,6 +14,20 @@ import (
 
 const biz = "sms"
 
+type UserHandlerInterface interface {
+	RegisterUser(c *gin.Context)
+	LoginUser(c *gin.Context)
+	LoginUserJWT(c *gin.Context)
+	LoginUserSMS(c *gin.Context)
+	SendSMS(c *gin.Context)
+	GetUserProfile(c *gin.Context)
+	UpdateUserProfile(c *gin.Context)
+	DeleteUser(c *gin.Context)
+	DeleteUserJWT(c *gin.Context)
+	LogoutUser(c *gin.Context)
+	RegisterUserRoutes(server *gin.Engine)
+}
+
 // UserHandler is a struct that handles user-related requests
 type UserHandler struct {
 	codeSvc *service.CodeService

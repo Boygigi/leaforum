@@ -13,6 +13,13 @@ var (
 	ErrCodeTriedTooManyTimes = cache.ErrCodeTriedTooManyTimes
 )
 
+type CodeRepositoryInterface interface {
+	// Store stores a verification code in the cache
+	Store(ctx context.Context, biz, phone, code string) error
+	// Verify verifies a verification code in the cache
+	Verify(ctx context.Context, biz, phone, code string) (bool, error)
+}
+
 type CodeRepository struct {
 	cache *cache.CodeCache
 }
