@@ -18,7 +18,8 @@ import (
 // InitApp will generate a new gin.Engine instance.
 func InitApp() *gin.Engine {
 	wire.Build(
-		ioc.InitDB, ioc.InitRedis,
+		ioc.InitDB,
+		ioc.InitRedis,
 		dao.NewUserDAO,
 		provideDuration,
 		cache.NewUserCache,

@@ -20,21 +20,21 @@ type CodeRepositoryInterface interface {
 	Verify(ctx context.Context, biz, phone, code string) (bool, error)
 }
 
-type CodeRepository struct {
-	cache *cache.CodeCache
+type CachedCodeRepository struct {
+	cache cache.CodeCacheInterface
 }
 
 // NewCodeRepository creates a new CodeRepository instance
-func NewCodeRepository(cache *cache.CodeCache) *CodeRepository {
-	return &CodeRepository{cache: cache}
+func NewCodeRepository(cache cache.CodeCacheInterface) CodeRepositoryInterface {
+	return &CachedCodeRepository{cache: cache}
 }
 
 // Store stores a verification code in the cache
-func (r *CodeRepository) Store(context context.Context, biz, phone, code string) error {
+func (r *CachedCodeRepository) Store(context context.Context, biz, phone, code string) error {
 	return r.cache.Set(context, biz, phone, code)
 }
 
 // Verify verifies a verification code in the cache
-func (r *CodeRepository) Verify(context context.Context, biz, phone, code string) (bool, error) {
+func (r *CachedCodeRepository) Verify(context context.Context, biz, phone, code string) (bool, error) {
 	return r.cache.Verify(context, biz, phone, code)
 }

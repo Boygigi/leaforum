@@ -23,7 +23,7 @@ type CodeServiceInterface interface {
 
 // CodeService is an interface for sending SMS codes.
 type CodeService struct {
-	repo   *repository.CodeRepository
+	repo   repository.CodeRepositoryInterface
 	smsSvc sms.Service
 }
 
@@ -33,7 +33,7 @@ var (
 )
 
 // NewCodeService creates a new CodeService instance.
-func NewCodeService(repo *repository.CodeRepository, smsSvc sms.Service) *CodeService {
+func NewCodeService(repo repository.CodeRepositoryInterface, smsSvc sms.Service) CodeServiceInterface {
 	return &CodeService{
 		repo:   repo,
 		smsSvc: smsSvc,

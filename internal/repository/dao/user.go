@@ -16,13 +16,28 @@ var (
 	ErrUserNotFound       = errors.New("user not found")
 )
 
-type UserDAO struct {
+type UserDAOInterface interface {
+	// Insert inserts a new user into the database
+	Insert(ctx context.Context, user User) error
+	// GetByEmail retrieves a user by email from the database
+	GetByEmail(ctx context.Context, email string) (User, error)
+	// GetByID retrieves a user by ID from the database
+	GetByID(ctx context.Context, id int64) (User, error)
+	// Update updates a user in the database
+	Update(ctx context.Context, user User) error
+	// Delete deletes a user from the database
+	Delete(ctx context.Context, id int64) error
+	// GetByPhone retrieves a user by phone number from the database
+	GetByPhone(ctx context.Context, phone string) (User, error)
+}
+
+type GormUserDAO struct {
 	db *gorm.DB
 }
 
 // NewUserDAO creates a new UserDAO instance
-func NewUserDAO(db *gorm.DB) *UserDAO {
-	return &UserDAO{db: db}
+func NewUserDAO(db *gorm.DB) UserDAOInterface {
+	return &GormUserDAO{db: db}
 }
 
 // User represents the user table in the database
@@ -38,7 +53,7 @@ type User struct {
 
 // Insert inserts a new user into the database
 // It returns an error if the insertion fails.
-func (ud *UserDAO) Insert(ctx context.Context, user User) error {
+func (ud *GormUserDAO) Insert(ctx context.Context, user User) error {
 	now := time.Now().UnixMilli()
 	user.CreateAt = now
 	user.UpdateAt = now
@@ -52,7 +67,7 @@ func (ud *UserDAO) Insert(ctx context.Context, user User) error {
 
 // GetByEmail retrieves a user by email from the database
 // It returns the user and an error if the retrieval fails.
-func (ud *UserDAO) GetByEmail(ctx context.Context, email string) (User, error) {
+func (ud *GormUserDAO) GetByEmail(ctx context.Context, email string) (User, error) {
 	var user User
 	err := ud.db.WithContext(ctx).Where("email = ?", email).First(&user).Error
 	if err != nil {
@@ -63,7 +78,7 @@ func (ud *UserDAO) GetByEmail(ctx context.Context, email string) (User, error) {
 
 // GetByID retrieves a user by ID from the database
 // It returns the user and an error if the retrieval fails.
-func (ud *UserDAO) GetByID(ctx context.Context, id int64) (User, error) {
+func (ud *GormUserDAO) GetByID(ctx context.Context, id int64) (User, error) {
 	var user User
 	err := ud.db.WithContext(ctx).Where("id = ?", id).First(&user).Error
 	if err != nil {
@@ -73,7 +88,7 @@ func (ud *UserDAO) GetByID(ctx context.Context, id int64) (User, error) {
 }
 
 // Update updates a user in the database
-func (ud *UserDAO) Update(ctx context.Context, user User) error {
+func (ud *GormUserDAO) Update(ctx context.Context, user User) error {
 	user.UpdateAt = time.Now().UnixMilli()
 	err := ud.db.WithContext(ctx).Model(&user).Where("id = ?", user.ID).Updates(user).Error
 	if err != nil {
@@ -83,7 +98,7 @@ func (ud *UserDAO) Update(ctx context.Context, user User) error {
 }
 
 // Delete deletes a user from the database
-func (ud *UserDAO) Delete(ctx context.Context, id int64) error {
+func (ud *GormUserDAO) Delete(ctx context.Context, id int64) error {
 	err := ud.db.WithContext(ctx).Delete(&User{}, id).Error
 	if err != nil {
 		return err
@@ -91,8 +106,8 @@ func (ud *UserDAO) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-// FindByPhone retrieves a user by phone number from the database
-func (ud *UserDAO) FindByPhone(ctx context.Context, phone string) (User, error) {
+// GetByPhone retrieves a user by phone number from the database
+func (ud *GormUserDAO) GetByPhone(ctx context.Context, phone string) (User, error) {
 	var user User
 	err := ud.db.WithContext(ctx).Where("phone = ?", phone).First(&user).Error
 	if err != nil {

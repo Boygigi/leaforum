@@ -17,21 +17,21 @@ var luaSetCode string
 //go:embed lua/verify_code.lua
 var luaVerifyCode string
 
-type CodeRepositoryInterface interface {
-	// Store stores a verification code in the cache
-	Store(ctx context.Context, biz, phone, code string) error
+type CodeCacheInterface interface {
 	// Verify verifies a verification code in the cache
 	Verify(ctx context.Context, biz, phone, code string) (bool, error)
+	// Set sets a verification code in the cache
+	Set(ctx context.Context, biz, phone, code string) error
 }
 
-// CodeCache is a struct that represents a cache for storing SMS verification codes.
-type CodeCache struct {
+// RedisCodeCache is a struct that represents a cache for storing SMS verification codes.
+type RedisCodeCache struct {
 	client redis.Cmdable
 }
 
 // NewCodeCache creates a new instance of CodeCache.
-func NewCodeCache(client redis.Cmdable) *CodeCache {
-	return &CodeCache{
+func NewCodeCache(client redis.Cmdable) CodeCacheInterface {
+	return &RedisCodeCache{
 		client: client,
 	}
 }
@@ -42,7 +42,7 @@ var (
 )
 
 // Set sets a verification code in the cache.
-func (c *CodeCache) Set(ctx context.Context, biz, phone, code string) error {
+func (c *RedisCodeCache) Set(ctx context.Context, biz, phone, code string) error {
 	// Use Lua script to set the verification code with an expiration time
 	// Lua script can promise atomicity
 	res, err := c.client.Eval(ctx, luaSetCode, []string{biz, phone}, code).Int()
@@ -60,7 +60,7 @@ func (c *CodeCache) Set(ctx context.Context, biz, phone, code string) error {
 }
 
 // Verify verifies a verification code in the cache.
-func (c *CodeCache) Verify(ctx context.Context, biz, phone, code string) (bool, error) {
+func (c *RedisCodeCache) Verify(ctx context.Context, biz, phone, code string) (bool, error) {
 	// Use Lua script to verify the verification code
 	// Lua script can promise atomicity
 	res, err := c.client.Eval(ctx, luaVerifyCode, []string{biz, phone}, code).Int()

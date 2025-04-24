@@ -14,28 +14,14 @@ import (
 
 const biz = "sms"
 
-type UserHandlerInterface interface {
-	RegisterUser(c *gin.Context)
-	LoginUser(c *gin.Context)
-	LoginUserJWT(c *gin.Context)
-	LoginUserSMS(c *gin.Context)
-	SendSMS(c *gin.Context)
-	GetUserProfile(c *gin.Context)
-	UpdateUserProfile(c *gin.Context)
-	DeleteUser(c *gin.Context)
-	DeleteUserJWT(c *gin.Context)
-	LogoutUser(c *gin.Context)
-	RegisterUserRoutes(server *gin.Engine)
-}
-
 // UserHandler is a struct that handles user-related requests
 type UserHandler struct {
-	codeSvc *service.CodeService
-	svc     *service.UserService
+	codeSvc service.CodeServiceInterface
+	svc     service.UserServiceInterface
 }
 
 // NewUserHandler creates a new UserHandler instance
-func NewUserHandler(svc *service.UserService, codeSvc *service.CodeService) *UserHandler {
+func NewUserHandler(svc service.UserServiceInterface, codeSvc service.CodeServiceInterface) *UserHandler {
 	return &UserHandler{svc: svc, codeSvc: codeSvc}
 }
 
