@@ -40,7 +40,7 @@ func (svc *UserService) LoginUser(ctx context.Context, user domain.User) (domain
 	dbUser, err := svc.repo.GetByEmail(ctx, user.Email)
 	if err != nil {
 		if err == repository.ErrUserNotFound {
-			return domain.User{}, ErrUserInvalidEmailOrPassword // User not found
+			return domain.User{}, repository.ErrUserNotFound // User not found
 		}
 		return domain.User{}, err
 	}
@@ -60,7 +60,7 @@ func (svc *UserService) GetUserProfile(ctx context.Context, userID int64) (domai
 	user, err := svc.repo.GetByID(ctx, userID)
 	if err != nil {
 		if err == repository.ErrUserNotFound {
-			return domain.User{}, ErrUserInvalidEmailOrPassword // User not found
+			return domain.User{}, repository.ErrUserNotFound // User not found
 		}
 		return domain.User{}, err
 	}
@@ -117,10 +117,11 @@ func (svc *UserService) FindOrCreateUserByPhone(ctx context.Context, phone strin
 		Phone: phone,
 	})
 
-	if err != nil {
+	if err != nil && err != repository.ErrUserDuplicate {
 		return domain.User{}, err // Return error if user creation fails
 	}
 
+	// If the error is not a duplicate entry, it means the user was created successfully
 	// master inconsistency problem may occur
 	// TODO: handle master inconsistency problem
 	return svc.repo.GetByPhone(ctx, phone) // Return the newly created user

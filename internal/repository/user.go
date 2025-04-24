@@ -13,6 +13,7 @@ import (
 var (
 	ErrUserDuplicateEntry = dao.ErrUserDuplicateEntry
 	ErrUserNotFound       = dao.ErrUserNotFound
+	ErrUserDuplicate      = dao.ErrUserDuplicate
 )
 
 type UserRepository struct {

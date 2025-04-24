@@ -12,6 +12,7 @@ import (
 
 var (
 	ErrUserDuplicateEntry = errors.New("duplicate email entry")
+	ErrUserDuplicate      = errors.New("duplicate email or phone entry")
 	ErrUserNotFound       = errors.New("user not found")
 )
 
@@ -43,7 +44,8 @@ func (ud *UserDAO) Insert(ctx context.Context, user User) error {
 	user.UpdateAt = now
 	err := ud.db.WithContext(ctx).Create(&user).Error
 	if mysqlError, ok := err.(*mysql.MySQLError); ok && mysqlError.Number == 1062 {
-		return ErrUserDuplicateEntry
+		// Duplicate Email or Phone entry
+		return ErrUserDuplicate
 	}
 	return err
 }

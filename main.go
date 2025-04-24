@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/inannan423/leaforum/internal/service/sms/memory"
 	"github.com/inannan423/leaforum/internal/web"
 	"github.com/inannan423/leaforum/internal/web/middleware"
+	"github.com/inannan423/leaforum/pkg/ratelimit"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -117,28 +119,28 @@ func main() {
 		panic("failed to connect to Redis")
 	}
 
-	// // Set up rate limiting middleware
-	// // Create a sliding window rate limiter that allows a maximum of 100 requests per minute per IP
-	// limiter := ratelimit.NewRedisSlidingWindowLimiter(redisClient, time.Minute, 200)
+	// Set up rate limiting middleware
+	// Create a sliding window rate limiter that allows a maximum of 100 requests per minute per IP
+	limiter := ratelimit.NewRedisSlidingWindowLimiter(redisClient, time.Minute, 200)
 
-	// // Register the rate limiting middleware
-	// server.Use(func(c *gin.Context) {
-	// 	// Get the client IP address as the key for rate limiting
-	// 	key := c.ClientIP()
-	// 	// Apply the rate limiting logic
-	// 	limited, err := limiter.Limit(c.Request.Context(), key)
-	// 	if err != nil {
-	// 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Rate limit check failed"})
-	// 		c.Abort()
-	// 		return
-	// 	}
-	// 	if limited {
-	// 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Too many requests"})
-	// 		c.Abort()
-	// 		return
-	// 	}
-	// 	c.Next()
-	// })
+	// Register the rate limiting middleware
+	server.Use(func(c *gin.Context) {
+		// Get the client IP address as the key for rate limiting
+		key := c.ClientIP()
+		// Apply the rate limiting logic
+		limited, err := limiter.Limit(c.Request.Context(), key)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Rate limit check failed"})
+			c.Abort()
+			return
+		}
+		if limited {
+			c.JSON(http.StatusTooManyRequests, gin.H{"error": "Too many requests"})
+			c.Abort()
+			return
+		}
+		c.Next()
+	})
 
 	// Register routes after setting up middleware
 	u.RegisterUserRoutes(server)
