@@ -34,3 +34,5 @@ tmp
 
 # Executable for the Linux build
 leaforum-linux-amd64
+
+.env

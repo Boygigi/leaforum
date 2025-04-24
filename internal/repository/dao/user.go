@@ -29,6 +29,8 @@ type UserDAOInterface interface {
 	Delete(ctx context.Context, id int64) error
 	// GetByPhone retrieves a user by phone number from the database
 	GetByPhone(ctx context.Context, phone string) (User, error)
+	// GetByWeChat retrieves a user by WeChat OpenID from the database
+	GetByWeChat(ctx context.Context, openID string) (User, error)
 }
 
 type GormUserDAO struct {
@@ -44,11 +46,13 @@ func NewUserDAO(db *gorm.DB) UserDAOInterface {
 type User struct {
 	ID int64 `gorm:"primaryKey,autoIncrement"`
 	// sql.NullString is used to allow NULL values in the database
-	Email    sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
-	Phone    sql.NullString `gorm:"type:varchar(20);uniqueIndex"`
-	Password string
-	CreateAt int64
-	UpdateAt int64
+	Email         sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
+	Phone         sql.NullString `gorm:"type:varchar(20);uniqueIndex"`
+	Password      string
+	CreateAt      int64
+	UpdateAt      int64
+	WeChatUnionID sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
+	WeChatOpenID  sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
 }
 
 // Insert inserts a new user into the database
@@ -110,6 +114,19 @@ func (ud *GormUserDAO) Delete(ctx context.Context, id int64) error {
 func (ud *GormUserDAO) GetByPhone(ctx context.Context, phone string) (User, error) {
 	var user User
 	err := ud.db.WithContext(ctx).Where("phone = ?", phone).First(&user).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return User{}, ErrUserNotFound
+		}
+		return User{}, err
+	}
+	return user, nil
+}
+
+// GetByWeChat retrieves a user by WeChat OpenID from the database
+func (ud *GormUserDAO) GetByWeChat(ctx context.Context, openID string) (User, error) {
+	var user User
+	err := ud.db.WithContext(ctx).Where("wechat_open_id = ?", openID).First(&user).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return User{}, ErrUserNotFound

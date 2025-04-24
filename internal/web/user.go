@@ -3,7 +3,6 @@ package web
 import (
 	"fmt"
 	"regexp"
-	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -18,6 +17,7 @@ const biz = "sms"
 type UserHandler struct {
 	codeSvc service.CodeServiceInterface
 	svc     service.UserServiceInterface
+	jwtHandler
 }
 
 // NewUserHandler creates a new UserHandler instance
@@ -74,7 +74,7 @@ func (u *UserHandler) LoginUserSMS(c *gin.Context) {
 		return
 	}
 
-	token, err := u.setJWTToken(user, c)
+	token, err := u.setJWTToken(user.ID, c)
 	// If the user is created, set the JWT token
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to generate token"})
@@ -271,7 +271,7 @@ func (u *UserHandler) LoginUserJWT(c *gin.Context) {
 		return
 	}
 
-	tokenString, err := u.setJWTToken(user, c)
+	tokenString, err := u.setJWTToken(user.ID, c)
 
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to generate token"})
@@ -283,24 +283,24 @@ func (u *UserHandler) LoginUserJWT(c *gin.Context) {
 }
 
 // setJWTToken generates a JWT token for the user
-func (*UserHandler) setJWTToken(user domain.User, c *gin.Context) (string, error) {
-	claims := UserClaims{
-		UserID:    user.ID,
-		UserAgent: c.Request.UserAgent(), // User agent string for additional security
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)), // Token expiration time
-		},
-	}
+// func (*UserHandler) setJWTToken(user domain.User, c *gin.Context) (string, error) {
+// 	claims := UserClaims{
+// 		UserID:    user.ID,
+// 		UserAgent: c.Request.UserAgent(), // User agent string for additional security
+// 		RegisteredClaims: jwt.RegisteredClaims{
+// 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)), // Token expiration time
+// 		},
+// 	}
 
-	// If login is successful, generate JWT token
-	// Create a new JWT token with the user ID as a claim
-	// The signing method is HMAC SHA256
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+// 	// If login is successful, generate JWT token
+// 	// Create a new JWT token with the user ID as a claim
+// 	// The signing method is HMAC SHA256
+// 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
-	// Sign the token with a secret key
-	tokenString, err := token.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
-	return tokenString, err
-}
+// 	// Sign the token with a secret key
+// 	tokenString, err := token.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
+// 	return tokenString, err
+// }
 
 // GetUserProfile retrieves user profile information
 func (u *UserHandler) GetUserProfile(c *gin.Context) {

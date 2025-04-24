@@ -15,10 +15,11 @@ import (
 )
 
 // InitGin initializes the Gin server with middleware and user routes.
-func InitGin(middleware []gin.HandlerFunc, handler *web.UserHandler) *gin.Engine {
+func InitGin(middleware []gin.HandlerFunc, handler *web.UserHandler, oauth2WechatHandler *web.OAuth2WechatHandler) *gin.Engine {
 	server := gin.Default()
 	server.Use(middleware...)
 	handler.RegisterUserRoutes(server)
+	oauth2WechatHandler.RegisterRoutes(server)
 	return server
 }
 
@@ -60,7 +61,7 @@ func jwtMiddleware() gin.HandlerFunc {
 	// }
 	// server.Use(sessions.Sessions("leaforum_sessions", store))
 	// server.Use(middleware.NewLoginMiddlewareBuilder().IgnorePaths("/users/login", "/users/register").Build())
-	return middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login", "/users/login/sms", "/users/register", "/users/sms/send").Build()
+	return middleware.NewLoginJWTMiddlewareBuilder().IgnorePaths("/users/login", "/users/login/sms", "/users/register", "/users/sms/send", "/oauth2/wechat/authurl", "/oauth2/wechat/callback").Build()
 }
 
 func limiterMiddleware(redisClient redis.Cmdable) gin.HandlerFunc {

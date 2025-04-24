@@ -25,6 +25,7 @@ type UserRepositoryInterface interface {
 	GetByPhone(ctx context.Context, phone string) (domain.User, error)
 	Update(ctx context.Context, u domain.User) error
 	Delete(ctx context.Context, id int64) error
+	GetByWeChat(ctx context.Context, openID string) (domain.User, error)
 }
 
 type CachedUserRepository struct {
@@ -124,6 +125,14 @@ func (r *CachedUserRepository) domainToEntity(u domain.User) dao.User {
 		Password: u.Password,
 		CreateAt: u.CreateAt,
 		UpdateAt: u.UpdateAt,
+		WeChatUnionID: sql.NullString{
+			String: u.WeChatInfo.UnionID,
+			Valid:  u.WeChatInfo.UnionID != "",
+		},
+		WeChatOpenID: sql.NullString{
+			String: u.WeChatInfo.OpenID,
+			Valid:  u.WeChatInfo.OpenID != "",
+		},
 	}
 }
 
@@ -136,5 +145,21 @@ func (r *CachedUserRepository) entityToDomain(u dao.User) domain.User {
 		Password: u.Password,
 		CreateAt: u.CreateAt,
 		UpdateAt: u.UpdateAt,
+		WeChatInfo: domain.WechatInfo{
+			UnionID: u.WeChatUnionID.String,
+			OpenID:  u.WeChatOpenID.String,
+		},
 	}
+}
+
+// GetByWeChat retrieves a user by WeChat openID from the database
+func (r *CachedUserRepository) GetByWeChat(ctx context.Context, openID string) (domain.User, error) {
+	user, err := r.dao.GetByWeChat(ctx, openID)
+	if err != nil {
+		if err == ErrUserNotFound {
+			return domain.User{}, ErrUserNotFound
+		}
+		return domain.User{}, err
+	}
+	return r.entityToDomain(user), nil
 }

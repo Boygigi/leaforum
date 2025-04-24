@@ -30,6 +30,8 @@ func InitApp() *gin.Engine {
 		service.NewCodeService,
 		ioc.InitSMS,
 		web.NewUserHandler,
+		ioc.InitOauth2WeChat,
+		web.NewOAuth2WechatHandler,
 		ioc.InitGin,
 		ioc.InitMiddlewares,
 	)

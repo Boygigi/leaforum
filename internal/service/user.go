@@ -21,6 +21,7 @@ type UserServiceInterface interface {
 	UpdateUserProfile(ctx context.Context, user domain.User) error
 	DeleteUser(ctx context.Context, userID int64) error
 	FindOrCreateUserByPhone(ctx context.Context, phone string) (domain.User, error)
+	FindOrCreateUserByWeChat(ctx context.Context, info domain.WechatInfo) (domain.User, error)
 }
 
 type UserService struct {
@@ -134,4 +135,21 @@ func (svc *UserService) FindOrCreateUserByPhone(ctx context.Context, phone strin
 	// master inconsistency problem may occur
 	// TODO: handle master inconsistency problem
 	return svc.repo.GetByPhone(ctx, phone) // Return the newly created user
+}
+
+// FindOrCreateUserByWeChat finds a user by WeChat info or creates a new user if not found
+func (svc *UserService) FindOrCreateUserByWeChat(ctx context.Context, info domain.WechatInfo) (domain.User, error) {
+	u, err := svc.repo.GetByWeChat(ctx, info.OpenID)
+	if err != repository.ErrUserNotFound {
+		return domain.User{}, err // Return if it's an unexpected error
+	}
+	u = domain.User{
+		WeChatInfo: info,
+	}
+
+	err = svc.repo.Create(ctx, u)
+	if err != nil && err != repository.ErrUserDuplicate {
+		return u, err
+	}
+	return svc.repo.GetByWeChat(ctx, info.OpenID) // Return the newly created user
 }

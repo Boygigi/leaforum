@@ -34,7 +34,9 @@ func InitApp() *gin.Engine {
 	smsService := ioc.InitSMS()
 	codeServiceInterface := service.NewCodeService(codeRepositoryInterface, smsService)
 	userHandler := web.NewUserHandler(userServiceInterface, codeServiceInterface)
-	engine := ioc.InitGin(v, userHandler)
+	wechatService := ioc.InitOauth2WeChat()
+	oAuth2WechatHandler := web.NewOAuth2WechatHandler(wechatService, userServiceInterface)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler)
 	return engine
 }
 
