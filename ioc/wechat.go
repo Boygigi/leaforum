@@ -1,21 +1,26 @@
 package ioc
 
 import (
-	"os"
-
 	"github.com/inannan423/leaforum/internal/service/oauth2/wechat"
+	"github.com/spf13/viper"
 )
 
 func InitOauth2WeChat() wechat.Service {
-	appId, ok := os.LookupEnv("WECHAT_APP_ID")
-	if !ok {
-		panic("WECHAT_APP_ID not set")
+	type Config struct {
+		AppId     string `yaml:"app_id"`
+		AppSecret string `yaml:"app_secret"`
 	}
 
-	appSecret, ok := os.LookupEnv("WECHAT_APP_SECRET")
-	if !ok {
-		panic("WECHAT_APP_SECRET not set")
+	var cfg = Config{
+		// default value
+		AppId:     "wx426b3015558a9601",
+		AppSecret: "your_app_secret",
+	}
+	err := viper.UnmarshalKey("wechat", &cfg)
+
+	if err != nil {
+		panic(err)
 	}
 
-	return wechat.NewService(appId, appSecret)
+	return wechat.NewService(cfg.AppId, cfg.AppSecret)
 }

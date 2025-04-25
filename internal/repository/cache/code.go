@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed" // embed package for embedding files
 	"errors"
+	"fmt"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -45,7 +46,7 @@ var (
 func (c *RedisCodeCache) Set(ctx context.Context, biz, phone, code string) error {
 	// Use Lua script to set the verification code with an expiration time
 	// Lua script can promise atomicity
-	res, err := c.client.Eval(ctx, luaSetCode, []string{biz, phone}, code).Int()
+	res, err := c.client.Eval(ctx, luaSetCode, []string{fmt.Sprintf("code:%s:%s", biz, phone)}, code).Int()
 	if err != nil {
 		return err
 	}

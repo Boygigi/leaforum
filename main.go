@@ -7,6 +7,12 @@ import (
 func main() {
 	fmt.Println("🍂 Welcome to Leaforum 🚀")
 
+	// Load configuration
+	if err := InitViper(); err != nil {
+		panic(fmt.Errorf("fatal error config file: %w", err))
+	}
+
+	// Initialize the dependencies
 	server := InitApp()
 
 	logo := `

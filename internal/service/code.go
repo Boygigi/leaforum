@@ -3,14 +3,31 @@ package service
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/service/sms"
+	"github.com/spf13/viper"
 	"golang.org/x/exp/rand"
 )
 
-const codeTplId = "1877556"
+type Config struct {
+	codeTplId string `yaml:"code_tpl_id"`
+}
+
+var config = Config{
+	codeTplId: "1877556",
+}
+
+func init() {
+	viper.SetDefault("code.code_tpl_id", "1877556")
+	err := viper.UnmarshalKey("code", &config)
+	if err != nil {
+		fmt.Println("failed to unmarshal code config: ", err)
+		os.Exit(1)
+	}
+}
 
 type CodeServiceInterface interface {
 	// Send sends an SMS code to a phone number.
@@ -50,7 +67,7 @@ func (svc *CodeService) Send(ctx context.Context, phone string, biz string) erro
 		return fmt.Errorf("failed to store code: %w", err)
 	}
 
-	err = svc.smsSvc.Send(ctx, codeTplId, []string{code}, phone)
+	err = svc.smsSvc.Send(ctx, config.codeTplId, []string{code}, phone)
 	if err != nil {
 		// Redis has this code, but the SMS service failed to send it
 		return fmt.Errorf("failed to send SMS: %w", err)

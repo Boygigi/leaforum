@@ -99,7 +99,6 @@ func (b *LoginJWTMiddlewareBuilder) Build() gin.HandlerFunc {
 
 		now := time.Now()
 		// Check if the token is expired, if so, prolong the expiration time
-		// 先检查 ExpiresAt 是否为 nil
 		if claims.ExpiresAt != nil && claims.ExpiresAt.Time.Sub(now) < 60*time.Second {
 			// Prolong the expiration time of the token
 			newClaims := &web.UserClaims{

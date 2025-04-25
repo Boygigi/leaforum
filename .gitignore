@@ -36,3 +36,7 @@ tmp
 leaforum-linux-amd64
 
 .env
+
+config/dev.yaml
+config/prod.yaml
+config/test.yaml

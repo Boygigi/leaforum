@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/spf13/viper"
 )
 
 type jwtHandler struct{}
@@ -23,7 +24,20 @@ func (h jwtHandler) setJWTToken(uid int64, c *gin.Context) (string, error) {
 	// The signing method is HMAC SHA256
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
+	type Config struct {
+		Secret string `yaml:"secret"`
+	}
+
+	cfg := Config{
+		Secret: "secret", // default value
+	}
+
+	err := viper.UnmarshalKey("jwt", &cfg)
+	if err != nil {
+		return "", err
+	}
+
 	// Sign the token with a secret key
-	tokenString, err := token.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
+	tokenString, err := token.SignedString([]byte(cfg.Secret))
 	return tokenString, err
 }

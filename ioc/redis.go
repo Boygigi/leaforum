@@ -4,13 +4,27 @@ import (
 	"context"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
 )
 
 func InitRedis() redis.Cmdable {
+	type Config struct {
+		Addr string `yaml:"addr"`
+	}
+
+	var cfg = Config{
+		Addr: "redis://localhost:6379/0", // default value
+	}
+
+	err := viper.UnmarshalKey("redis", &cfg)
+	if err != nil {
+		panic(err)
+	}
+
 	// Initialize the cache
 	// Initialize Redis client
 	redisClient := redis.NewClient(&redis.Options{
-		Addr: "localhost:6379",
+		Addr: cfg.Addr,
 		// Addr: "redis-service:6379", // Redis server address for Kubernetes
 	})
 
