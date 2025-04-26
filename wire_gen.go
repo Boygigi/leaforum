@@ -36,7 +36,11 @@ func InitApp() *gin.Engine {
 	userHandler := web.NewUserHandler(userServiceInterface, codeServiceInterface)
 	wechatService := ioc.InitOauth2WeChat()
 	oAuth2WechatHandler := web.NewOAuth2WechatHandler(wechatService, userServiceInterface)
-	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler)
+	articleDaoInterface := dao.NewArticleDAO(db)
+	articleRepositoryInterface := repository.NewCachedArticleRepository(articleDaoInterface)
+	articleServiceInterface := service.NewArticleService(articleRepositoryInterface)
+	articleHandler := web.NewArticleHandler(articleServiceInterface)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
 	return engine
 }
 
