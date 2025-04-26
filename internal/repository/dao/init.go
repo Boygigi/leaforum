@@ -1,7 +1,10 @@
 package dao
 
-import "gorm.io/gorm"
+import (
+	"github.com/inannan423/leaforum/internal/repository/dao/article"
+	"gorm.io/gorm"
+)
 
 func InitTables(db *gorm.DB) error {
-	return db.AutoMigrate(&User{}, &Article{})
+	return db.AutoMigrate(&User{}, &article.Article{}, &article.PublishArticle{})
 }

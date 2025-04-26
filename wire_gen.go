@@ -11,6 +11,7 @@ import (
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
+	"github.com/inannan423/leaforum/internal/repository/dao/article"
 	"github.com/inannan423/leaforum/internal/service"
 	"github.com/inannan423/leaforum/internal/web"
 	"github.com/inannan423/leaforum/ioc"
@@ -36,7 +37,7 @@ func InitApp() *gin.Engine {
 	userHandler := web.NewUserHandler(userServiceInterface, codeServiceInterface)
 	wechatService := ioc.InitOauth2WeChat()
 	oAuth2WechatHandler := web.NewOAuth2WechatHandler(wechatService, userServiceInterface)
-	articleDaoInterface := dao.NewArticleDAO(db)
+	articleDaoInterface := article.NewArticleDAO(db)
 	articleRepositoryInterface := repository.NewCachedArticleRepository(articleDaoInterface)
 	articleServiceInterface := service.NewArticleService(articleRepositoryInterface)
 	articleHandler := web.NewArticleHandler(articleServiceInterface)

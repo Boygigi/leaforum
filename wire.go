@@ -10,6 +10,7 @@ import (
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
+	"github.com/inannan423/leaforum/internal/repository/dao/article"
 	"github.com/inannan423/leaforum/internal/service"
 	"github.com/inannan423/leaforum/internal/web"
 	"github.com/inannan423/leaforum/ioc"
@@ -21,7 +22,7 @@ func InitApp() *gin.Engine {
 		ioc.InitDB,
 		ioc.InitRedis,
 		dao.NewUserDAO,
-		dao.NewArticleDAO,
+		article.NewArticleDAO,
 		provideDuration,
 		cache.NewUserCache,
 		cache.NewCodeCache,

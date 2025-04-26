@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/inannan423/leaforum/internal/web"
+	"github.com/spf13/viper"
 )
 
 // Use Builder Pattern to create a middleware
@@ -95,8 +96,6 @@ func (b *LoginJWTMiddlewareBuilder) Build() gin.HandlerFunc {
 		c.Set("userID", claims.UserID)
 		c.Set("claims", claims)
 
-		fmt.Println("User ID:", claims.UserID)
-
 		now := time.Now()
 		// Check if the token is expired, if so, prolong the expiration time
 		if claims.ExpiresAt != nil && claims.ExpiresAt.Time.Sub(now) < 60*time.Second {
@@ -108,8 +107,21 @@ func (b *LoginJWTMiddlewareBuilder) Build() gin.HandlerFunc {
 				},
 			}
 
+			type Config struct {
+				Secret string `yaml:"secret"`
+			}
+
+			cfg := Config{
+				Secret: "secret", // default value
+			}
+
+			err := viper.UnmarshalKey("jwt", &cfg)
+			if err != nil {
+				return
+			}
+
 			newToken := jwt.NewWithClaims(jwt.SigningMethodHS256, newClaims)
-			newTokenString, err := newToken.SignedString([]byte("sqTrBn9qzW5zxK18fQhOS1cfKOt1HtgR"))
+			newTokenString, err := newToken.SignedString([]byte(cfg.Secret))
 
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate new token"})
