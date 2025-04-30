@@ -13,6 +13,7 @@ type ArticleRepositoryInterface interface {
 	Update(ctx context.Context, article domain.Article) error
 	// Sync synchronizes the article between the production database and the online database
 	Sync(ctx context.Context, article domain.Article) (int64, error)
+	SyncStatus(ctx context.Context, articleID, authorID int64, status domain.ArticleStatus) error
 }
 
 // CachedArticleRepository is a cached implementation of the article repository
@@ -31,6 +32,7 @@ func (c *CachedArticleRepository) Create(ctx context.Context, a domain.Article) 
 		Title:    a.Title,
 		Content:  a.Content,
 		AuthorID: a.Author.ID,
+		Status:   a.Status.ToUint8(),
 	})
 }
 
@@ -40,6 +42,7 @@ func (c *CachedArticleRepository) Update(ctx context.Context, a domain.Article) 
 		ID:      a.ID,
 		Title:   a.Title,
 		Content: a.Content,
+		Status:  a.Status.ToUint8(),
 	})
 }
 
@@ -55,5 +58,11 @@ func (c *CachedArticleRepository) toEntity(a domain.Article) articleDao.Article 
 		Title:    a.Title,
 		Content:  a.Content,
 		AuthorID: a.Author.ID,
+		Status:   a.Status.ToUint8(),
 	}
+}
+
+// SyncStatus synchronizes the status of an article
+func (c *CachedArticleRepository) SyncStatus(ctx context.Context, articleID, authorID int64, status domain.ArticleStatus) error {
+	return c.dao.SyncStatus(ctx, articleID, authorID, status.ToUint8())
 }

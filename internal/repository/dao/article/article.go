@@ -14,6 +14,7 @@ type ArticleDaoInterface interface {
 	UpdateByID(ctx context.Context, article Article) error
 	Sync(ctx context.Context, article Article) (int64, error)
 	Upsert(ctx context.Context, article PublishArticle) error
+	SyncStatus(ctx context.Context, articleID, authorID int64, status uint8) error
 }
 
 type ArticleGORMDAO struct {
@@ -35,6 +36,7 @@ type Article struct {
 	AuthorID  int64  `gorm:"index:aid_ctime"`
 	CreatedAt int64  `gorm:"index:aid_ctime"`
 	UpdatedAt int64
+	Status    uint8
 }
 
 // Maybe there is more fields in the struct
@@ -64,6 +66,7 @@ func (dao *ArticleGORMDAO) UpdateByID(ctx context.Context, article Article) erro
 		"title":      article.Title,
 		"content":    article.Content,
 		"updated_at": article.UpdatedAt,
+		"status":     article.Status,
 	})
 	if res.Error != nil {
 		return res.Error
@@ -129,7 +132,33 @@ func (dao *ArticleGORMDAO) Upsert(ctx context.Context, article PublishArticle) e
 			"title":      article.Title,
 			"content":    article.Content,
 			"updated_at": article.UpdatedAt,
+			"status":     article.Status,
 		}),
 	}).Create(&article)
 	return res.Error
+}
+
+// SyncStatus synchronizes the status of an article
+func (dao *ArticleGORMDAO) SyncStatus(ctx context.Context, articleID, authorID int64, status uint8) error {
+	now := time.Now().UnixMilli()
+	return dao.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.WithContext(ctx).Model(&Article{}).Where("id = ? AND author_id = ?", articleID, authorID).Updates(
+			map[string]any{
+				"status":     status,
+				"updated_at": now,
+			})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			// Someone may try to attack our server
+			fmt.Println("Update failed: article not found or invalid author, article ID:", articleID, "author ID:", authorID)
+			return fmt.Errorf("update failed: article not found or invalid author, article ID: %d, author ID: %d", articleID, authorID)
+		}
+		// Update the status in the online database
+		return tx.Model(&PublishArticle{}).Where("id = ?", articleID).Updates(map[string]any{
+			"status":     status,
+			"updated_at": now,
+		}).Error
+	})
 }

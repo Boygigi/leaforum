@@ -28,6 +28,8 @@ func (a *ArticleHandler) RegisterRoutes(server *gin.Engine) {
 	g.POST("/edit", a.Edit)
 	// Publish publishes an article
 	g.POST("/publish", a.Publish)
+	// Withdraw withdraws an article
+	g.POST("/withdraw", a.Withdraw)
 }
 
 // Edit handles the article edit request
@@ -103,6 +105,50 @@ func (a *ArticleHandler) Publish(c *gin.Context) {
 	c.JSON(200, gin.H{
 		"message": "Article published successfully",
 		"id":      id,
+	})
+}
+
+// Withdraw handles the article withdrawal request
+// It can withdraw an article
+func (a *ArticleHandler) Withdraw(c *gin.Context) {
+	type Req struct {
+		ID int64 `json:"id"`
+	}
+
+	var req Req
+
+	if err := c.Bind(&req); err != nil {
+		c.JSON(400, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	if req.ID == 0 {
+		c.JSON(400, gin.H{"error": "Article ID is required"})
+		return
+	}
+
+	// Get the user ID from the context
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		// Should Log the error
+		fmt.Println("User ID not found in context")
+		return
+	}
+
+	err := a.svc.Withdraw(c, domain.Article{
+		ID:     req.ID,
+		Author: domain.Author{ID: userID.(int64)},
+	})
+
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to withdraw article"})
+		return
+	}
+
+	c.JSON(200, gin.H{
+		"message": "Article withdrawn successfully",
+		"id":      req.ID,
 	})
 }
 

@@ -12,6 +12,7 @@ type ArticleServiceInterface interface {
 	// It returns the article ID and an error if any.
 	Save(ctx context.Context, article domain.Article) (int64, error)
 	Publish(ctx context.Context, article domain.Article) (int64, error)
+	Withdraw(ctx context.Context, article domain.Article) error
 }
 
 // ArticleService implements the ArticleServiceInterface
@@ -28,6 +29,7 @@ func NewArticleService(repo repository.ArticleRepositoryInterface) ArticleServic
 
 // Save creates or updates an article.
 func (a *ArticleService) Save(ctx context.Context, article domain.Article) (int64, error) {
+	article.Status = domain.ArticleStatusDraft // Set the status to draft
 	if article.ID > 0 {
 		err := a.repo.Update(ctx, article)
 		return article.ID, err
@@ -37,5 +39,11 @@ func (a *ArticleService) Save(ctx context.Context, article domain.Article) (int6
 
 // Publish publishes an article.
 func (a *ArticleService) Publish(ctx context.Context, article domain.Article) (int64, error) {
+	article.Status = domain.ArticleStatusPublished // Set the status to public
 	return a.repo.Sync(ctx, article)
+}
+
+// Withdraw withdraws an article.
+func (a *ArticleService) Withdraw(ctx context.Context, article domain.Article) error {
+	return a.repo.SyncStatus(ctx, article.ID, article.Author.ID, domain.ArticleStatusPrivate)
 }
