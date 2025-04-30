@@ -26,6 +26,7 @@ func InitApp() *gin.Engine {
 		provideDuration,
 		cache.NewUserCache,
 		cache.NewCodeCache,
+		cache.NewRedisArticleCache,
 		repository.NewUserRepository,
 		repository.NewCodeRepository,
 		repository.NewCachedArticleRepository,

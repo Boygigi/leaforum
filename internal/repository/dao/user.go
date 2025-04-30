@@ -44,7 +44,8 @@ func NewUserDAO(db *gorm.DB) UserDAOInterface {
 
 // User represents the user table in the database
 type User struct {
-	ID int64 `gorm:"primaryKey,autoIncrement"`
+	ID   int64 `gorm:"primaryKey,autoIncrement"`
+	Name string
 	// sql.NullString is used to allow NULL values in the database
 	Email         sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
 	Phone         sql.NullString `gorm:"type:varchar(20);uniqueIndex"`

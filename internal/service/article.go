@@ -13,6 +13,9 @@ type ArticleServiceInterface interface {
 	Save(ctx context.Context, article domain.Article) (int64, error)
 	Publish(ctx context.Context, article domain.Article) (int64, error)
 	Withdraw(ctx context.Context, article domain.Article) error
+	List(ctx context.Context, offset, limit int, uid int64) ([]domain.Article, error)
+	FindById(ctx context.Context, id, uid int64) (domain.Article, error)
+	FindPublicArticleById(ctx context.Context, id int64) (domain.Article, error)
 }
 
 // ArticleService implements the ArticleServiceInterface
@@ -46,4 +49,19 @@ func (a *ArticleService) Publish(ctx context.Context, article domain.Article) (i
 // Withdraw withdraws an article.
 func (a *ArticleService) Withdraw(ctx context.Context, article domain.Article) error {
 	return a.repo.SyncStatus(ctx, article.ID, article.Author.ID, domain.ArticleStatusPrivate)
+}
+
+// List retrieves a list of articles with pagination.
+func (a *ArticleService) List(ctx context.Context, offset, limit int, uid int64) ([]domain.Article, error) {
+	return a.repo.List(ctx, offset, limit, uid)
+}
+
+// FindById retrieves an article by its ID.
+func (a *ArticleService) FindById(ctx context.Context, id, uid int64) (domain.Article, error) {
+	return a.repo.FindById(ctx, id, uid)
+}
+
+// FindPublicArticleById retrieves a public article by its ID.
+func (a *ArticleService) FindPublicArticleById(ctx context.Context, id int64) (domain.Article, error) {
+	return a.repo.FindPublicArticleById(ctx, id)
 }

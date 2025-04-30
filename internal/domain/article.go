@@ -1,16 +1,29 @@
 package domain
 
+import "time"
+
 type Article struct {
-	ID      int64
-	Title   string
-	Content string
-	Author  Author
-	Status  ArticleStatus
+	ID        int64
+	Title     string
+	Content   string
+	Author    Author
+	Status    ArticleStatus
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Author struct {
 	ID   int64
 	Name string
+}
+
+// Abstract returns a short summary of the article content
+func (a Article) Abstract() string {
+	content := []rune(a.Content)
+	if len(content) > 100 {
+		return string(content[:100]) + "..."
+	}
+	return string(content)
 }
 
 type ArticleStatus uint8

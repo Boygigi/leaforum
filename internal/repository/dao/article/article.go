@@ -15,6 +15,9 @@ type ArticleDaoInterface interface {
 	Sync(ctx context.Context, article Article) (int64, error)
 	Upsert(ctx context.Context, article PublishArticle) error
 	SyncStatus(ctx context.Context, articleID, authorID int64, status uint8) error
+	FindByAuthor(ctx context.Context, authorID int64, offset, limit int) ([]Article, error)
+	FindById(ctx context.Context, id, uid int64) (Article, error)
+	FindPublicArticleById(ctx context.Context, id int64) (PublishArticle, error)
 }
 
 type ArticleGORMDAO struct {
@@ -161,4 +164,31 @@ func (dao *ArticleGORMDAO) SyncStatus(ctx context.Context, articleID, authorID i
 			"updated_at": now,
 		}).Error
 	})
+}
+
+// FindByAuthor retrieves a list of articles by author ID with pagination
+func (dao *ArticleGORMDAO) FindByAuthor(ctx context.Context, authorID int64, offset, limit int) ([]Article, error) {
+	var articles []Article
+	res := dao.db.WithContext(ctx).Where("author_id = ?", authorID).Offset(offset).Limit(limit).Order("updated_at DESC").Find(&articles)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	return articles, nil
+}
+
+// FindById retrieves an article by its ID and author ID
+func (dao *ArticleGORMDAO) FindById(ctx context.Context, id, uid int64) (Article, error) {
+	var article Article
+	res := dao.db.WithContext(ctx).Where("id = ? AND author_id = ?", id, uid).First(&article)
+	if res.Error != nil {
+		return Article{}, res.Error
+	}
+	return article, nil
+}
+
+// FindPublicArticleById retrieves a public article by its ID and author ID
+func (dao *ArticleGORMDAO) FindPublicArticleById(ctx context.Context, id int64) (PublishArticle, error) {
+	var pub PublishArticle
+	err := dao.db.WithContext(ctx).Where("id = ?", id).First(&pub).Error
+	return pub, err
 }
