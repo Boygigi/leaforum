@@ -41,7 +41,11 @@ func InitApp() *gin.Engine {
 	articleCacheInterface := cache.NewRedisArticleCache(cmdable)
 	articleRepositoryInterface := repository.NewCachedArticleRepository(articleDaoInterface, articleCacheInterface, userRepositoryInterface)
 	articleServiceInterface := service.NewArticleService(articleRepositoryInterface)
-	articleHandler := web.NewArticleHandler(articleServiceInterface)
+	interactionDAOInterface := dao.NewGormInteractionDAO(db)
+	interactionCacheInterface := cache.NewRedisInteractionCache(cmdable)
+	interactionRepositoryInterface := repository.NewInteractionRepository(interactionDAOInterface, interactionCacheInterface)
+	interactionServiceInterface := service.NewInteractionService(interactionRepositoryInterface)
+	articleHandler := web.NewArticleHandler(articleServiceInterface, interactionServiceInterface)
 	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
 	return engine
 }

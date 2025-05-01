@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -9,17 +10,23 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/inannan423/leaforum/internal/domain"
 	"github.com/inannan423/leaforum/internal/service"
+	"golang.org/x/sync/errgroup"
+	"gorm.io/gorm"
 )
 
 // ArticleHandler handles article-related requests
 type ArticleHandler struct {
-	svc service.ArticleServiceInterface
+	svc            service.ArticleServiceInterface
+	interactionSvc service.InteractionServiceInterface
+	biz            string
 }
 
 // NewArticleHandler creates a new ArticleHandler
-func NewArticleHandler(svc service.ArticleServiceInterface) *ArticleHandler {
+func NewArticleHandler(svc service.ArticleServiceInterface, interactionSvc service.InteractionServiceInterface) *ArticleHandler {
 	return &ArticleHandler{
-		svc: svc,
+		svc:            svc,
+		interactionSvc: interactionSvc,
+		biz:            "article",
 	}
 }
 
@@ -36,6 +43,98 @@ func (a *ArticleHandler) RegisterRoutes(server *gin.Engine) {
 	g.GET("/detail/:id", a.Detail)
 	pub := g.Group("/pub")
 	pub.GET("/:id", a.PubDetail)
+	// Like or dislike an article
+	pub.POST("/like", a.Like)
+	// Collect or cancel collection
+	pub.POST("/collect", a.Collect)
+}
+
+type CollectRequest struct {
+	ID      int64 `json:"id"`
+	Collect bool  `json:"collect"`
+}
+
+// Collect handles the collect/uncollect request
+func (a *ArticleHandler) Collect(c *gin.Context) {
+	var req CollectRequest
+
+	if err := c.Bind(&req); err != nil {
+		c.JSON(400, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	if req.ID == 0 {
+		c.JSON(400, gin.H{"error": "Article ID is required"})
+		return
+	}
+
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	var err error
+	if req.Collect {
+		err = a.interactionSvc.Collect(c, a.biz, req.ID, 0, userID.(int64))
+	} else {
+		err = a.interactionSvc.CancelCollect(c, a.biz, req.ID, 0, userID.(int64))
+	}
+
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to collect/uncollect article"})
+		return
+	}
+
+	c.JSON(200, gin.H{
+		"message": "Success",
+	})
+}
+
+type LikeRequest struct {
+	ID   int64 `json:"id"`
+	Like bool  `json:"like"`
+}
+
+// Like handles the like/dislike request
+func (a *ArticleHandler) Like(c *gin.Context) {
+	var req LikeRequest
+
+	if err := c.Bind(&req); err != nil {
+		c.JSON(400, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	if req.ID == 0 {
+		c.JSON(400, gin.H{"error": "Article ID is required"})
+		return
+	}
+
+	// Get the user ID from the context
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		// Should Log the error
+		fmt.Println("User ID not found in context")
+		return
+	}
+
+	var err error
+
+	if req.Like {
+		err = a.interactionSvc.Like(c, a.biz, req.ID, userID.(int64))
+	} else {
+		err = a.interactionSvc.CancelLike(c, a.biz, req.ID, userID.(int64))
+	}
+
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Failed to like/dislike article"})
+		return
+	}
+
+	c.JSON(200, gin.H{
+		"message": "Success",
+	})
 }
 
 // PubDetail handles the public article detail request
@@ -53,18 +152,74 @@ func (a *ArticleHandler) PubDetail(c *gin.Context) {
 		return
 	}
 
-	article, err := a.svc.FindPublicArticleById(c, id)
-	if err != nil {
-		if err.Error() == "record not found" {
-			c.JSON(404, gin.H{"error": "Article not found"})
-			return
-		}
-		c.JSON(500, gin.H{"error": "Failed to retrieve article"})
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		// Should Log the error
+		fmt.Println("User ID not found in context")
 		return
 	}
 
+	var eg errgroup.Group
+	var art domain.Article
+
+	eg.Go(func() error {
+		var err error
+		art, err = a.svc.FindPublicArticleById(c, id)
+		return err
+	})
+
+	var interaction domain.Interaction
+	eg.Go(func() error {
+		interaction, err = a.interactionSvc.Get(c, a.biz, id, userID.(int64))
+
+		fmt.Println("interaction:", interaction)
+
+		return err
+	})
+
+	err = eg.Wait()
+
+	// Corrected error handling:
+	if err != nil {
+		// Check specifically for gorm.ErrRecordNotFound
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// If the article or interaction wasn't found, return 404
+			c.JSON(http.StatusNotFound, gin.H{"error": "Article not found"})
+		} else {
+			// For any other error, return 500
+			fmt.Println("Error retrieving article details:", err) // Log the actual error
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve article"})
+		}
+		return // Stop processing after handling the error
+	}
+
+	go func() {
+		err := a.interactionSvc.IncrViewCount(c, a.biz, art.ID)
+		if err != nil {
+			// Log the error
+			fmt.Printf("Failed to increment view count:%v, id:%d\n", err, art.ID)
+		}
+	}()
+
 	c.JSON(200, gin.H{
-		"article": toArticleVO(article),
+		"article": ArticleVO{
+			ID:         art.ID,
+			Title:      art.Title,
+			Abstract:   art.Abstract(),
+			Content:    art.Content,
+			AuthorID:   art.Author.ID,
+			AuthorName: art.Author.Name,
+			Status:     art.Status.ToUint8(),
+			CreatedAt:  art.CreatedAt.Format(time.DateTime),
+			UpdatedAt:  art.UpdatedAt.Format(time.DateTime),
+
+			ViewCount:    interaction.ViewCnt,
+			LikeCount:    interaction.LikeCnt,
+			CollectCount: interaction.CollectCnt,
+			Collected:    interaction.Collected,
+			Liked:        interaction.Liked,
+		},
 	})
 }
 
@@ -234,15 +389,20 @@ type ListReq struct {
 
 // ArticleVO represents the view object for an article at the web layer
 type ArticleVO struct {
-	ID         int64
-	Title      string
-	Abstract   string
-	Content    string
-	AuthorID   int64
-	AuthorName string
-	Status     uint8
-	CreatedAt  string
-	UpdatedAt  string
+	ID           int64  `json:"id"`
+	Title        string `json:"title"`
+	Abstract     string `json:"abstract"`
+	Content      string `json:"content"`
+	AuthorID     int64  `json:"author_id"`
+	AuthorName   string `json:"author_name"`
+	Status       uint8  `json:"status"`
+	CreatedAt    string `json:"created_at"`
+	UpdatedAt    string `json:"updated_at"`
+	ViewCount    int64  `json:"view_count"`
+	LikeCount    int64  `json:"like_count"`
+	CollectCount int64  `json:"collect_count"`
+	Collected    bool   `json:"collected"`
+	Liked        bool   `json:"liked"`
 }
 
 // List handles the article list request

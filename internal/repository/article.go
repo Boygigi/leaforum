@@ -198,6 +198,7 @@ func (c *CachedArticleRepository) FindPublicArticleById(ctx context.Context, id 
 
 	cachedArticle, err := c.cache.GetPub(ctx, id)
 	if err == nil && cachedArticle.ID > 0 {
+		fmt.Println("Cache hit for public article:", cachedArticle.ID)
 		return cachedArticle, nil
 	}
 
