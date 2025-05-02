@@ -165,7 +165,7 @@ func (a *ArticleHandler) PubDetail(c *gin.Context) {
 
 	eg.Go(func() error {
 		var err error
-		art, err = a.svc.FindPublicArticleById(c, id)
+		art, err = a.svc.FindPublicArticleById(c, id, userID.(int64))
 		return err
 	})
 
@@ -193,14 +193,6 @@ func (a *ArticleHandler) PubDetail(c *gin.Context) {
 		}
 		return // Stop processing after handling the error
 	}
-
-	go func() {
-		err := a.interactionSvc.IncrViewCount(c, a.biz, art.ID)
-		if err != nil {
-			// Log the error
-			fmt.Printf("Failed to increment view count:%v, id:%d\n", err, art.ID)
-		}
-	}()
 
 	c.JSON(200, gin.H{
 		"article": ArticleVO{
@@ -428,7 +420,6 @@ func (a *ArticleHandler) List(c *gin.Context) {
 		return
 	}
 
-	// Assume you have a service method for listing articles
 	articles, err := a.svc.List(c, req.Offset, req.Limit, userID.(int64))
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to retrieve articles"})

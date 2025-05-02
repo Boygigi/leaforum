@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context" // Import context package
 	"fmt"
 )
 
@@ -13,7 +14,16 @@ func main() {
 	}
 
 	// Initialize the dependencies
-	server := InitApp()
+	app := InitApp()
+
+	// Start consumers
+	for _, c := range app.Consumers {
+		err := c.Start(context.Background())
+		if err != nil {
+			panic(fmt.Errorf("failed to start consumer: %w", err))
+		}
+		fmt.Println("Consumer ", c, "started")
+	}
 
 	logo := `
                     ___           ___           ___           ___           ___           ___           ___     
@@ -32,7 +42,7 @@ func main() {
 	fmt.Println(logo)
 
 	// Run the server on port 8080
-	if err := server.Run(":8080"); err != nil {
+	if err := app.Server.Run(":8080"); err != nil {
 		panic("failed to run server")
 	}
 }

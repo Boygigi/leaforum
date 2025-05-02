@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/inannan423/leaforum/internal/domain"
+	events "github.com/inannan423/leaforum/internal/events/article"
 	"github.com/inannan423/leaforum/internal/repository"
 )
 
@@ -15,18 +17,20 @@ type ArticleServiceInterface interface {
 	Withdraw(ctx context.Context, article domain.Article) error
 	List(ctx context.Context, offset, limit int, uid int64) ([]domain.Article, error)
 	FindById(ctx context.Context, id, uid int64) (domain.Article, error)
-	FindPublicArticleById(ctx context.Context, id int64) (domain.Article, error)
+	FindPublicArticleById(ctx context.Context, id int64, uid int64) (domain.Article, error)
 }
 
 // ArticleService implements the ArticleServiceInterface
 type ArticleService struct {
-	repo repository.ArticleRepositoryInterface
+	repo     repository.ArticleRepositoryInterface
+	producer events.Producer
 }
 
 // NewArticleService creates a new ArticleService
-func NewArticleService(repo repository.ArticleRepositoryInterface) ArticleServiceInterface {
+func NewArticleService(repo repository.ArticleRepositoryInterface, producer events.Producer) ArticleServiceInterface {
 	return &ArticleService{
-		repo: repo,
+		repo:     repo,
+		producer: producer,
 	}
 }
 
@@ -62,6 +66,19 @@ func (a *ArticleService) FindById(ctx context.Context, id, uid int64) (domain.Ar
 }
 
 // FindPublicArticleById retrieves a public article by its ID.
-func (a *ArticleService) FindPublicArticleById(ctx context.Context, id int64) (domain.Article, error) {
-	return a.repo.FindPublicArticleById(ctx, id)
+func (a *ArticleService) FindPublicArticleById(ctx context.Context, id int64, uid int64) (domain.Article, error) {
+	article, err := a.repo.FindPublicArticleById(ctx, id)
+	// If the article is found, send a view event
+	if err == nil {
+		go func() {
+			er := a.producer.ProducerViewEvent(ctx, events.ViewEvent{
+				UserID:    uid,
+				ArticleID: id,
+			})
+			if er != nil {
+				fmt.Println("Failed to send view event:", er)
+			}
+		}()
+	}
+	return article, err
 }

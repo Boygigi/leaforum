@@ -5,8 +5,8 @@ package main
 import (
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/wire"
+	events "github.com/inannan423/leaforum/internal/events/article"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
@@ -17,10 +17,15 @@ import (
 )
 
 // InitApp will generate a new gin.Engine instance.
-func InitApp() *gin.Engine {
+func InitApp() *App {
 	wire.Build(
 		ioc.InitDB,
 		ioc.InitRedis,
+		ioc.InitKafka,
+		ioc.NewSyncProducer,
+		ioc.NewConsumers,
+		events.NewKafkaInteractionConsumer,
+		events.NewKafkaProducer,
 		dao.NewUserDAO,
 		article.NewArticleDAO,
 		provideDuration,
@@ -44,9 +49,10 @@ func InitApp() *gin.Engine {
 		web.NewOAuth2WechatHandler,
 		ioc.InitGin,
 		ioc.InitMiddlewares,
+		wire.Struct(new(App), "*"),
 	)
 
-	return new(gin.Engine)
+	return new(App)
 }
 
 // provideDuration provides the cache expiration duration

@@ -7,7 +7,7 @@
 package main
 
 import (
-	"github.com/gin-gonic/gin"
+	article2 "github.com/inannan423/leaforum/internal/events/article"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
@@ -21,7 +21,7 @@ import (
 // Injectors from wire.go:
 
 // InitApp will generate a new gin.Engine instance.
-func InitApp() *gin.Engine {
+func InitApp() *App {
 	cmdable := ioc.InitRedis()
 	v := ioc.InitMiddlewares(cmdable)
 	db := ioc.InitDB()
@@ -40,14 +40,23 @@ func InitApp() *gin.Engine {
 	articleDaoInterface := article.NewArticleDAO(db)
 	articleCacheInterface := cache.NewRedisArticleCache(cmdable)
 	articleRepositoryInterface := repository.NewCachedArticleRepository(articleDaoInterface, articleCacheInterface, userRepositoryInterface)
-	articleServiceInterface := service.NewArticleService(articleRepositoryInterface)
+	client := ioc.InitKafka()
+	syncProducer := ioc.NewSyncProducer(client)
+	producer := article2.NewKafkaProducer(syncProducer)
+	articleServiceInterface := service.NewArticleService(articleRepositoryInterface, producer)
 	interactionDAOInterface := dao.NewGormInteractionDAO(db)
 	interactionCacheInterface := cache.NewRedisInteractionCache(cmdable)
 	interactionRepositoryInterface := repository.NewInteractionRepository(interactionDAOInterface, interactionCacheInterface)
 	interactionServiceInterface := service.NewInteractionService(interactionRepositoryInterface)
 	articleHandler := web.NewArticleHandler(articleServiceInterface, interactionServiceInterface)
 	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
-	return engine
+	kafkaInteractionConsumer := article2.NewKafkaInteractionConsumer(client, interactionRepositoryInterface)
+	v2 := ioc.NewConsumers(kafkaInteractionConsumer)
+	app := &App{
+		Server:    engine,
+		Consumers: v2,
+	}
+	return app
 }
 
 // wire.go:
