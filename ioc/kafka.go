@@ -32,6 +32,6 @@ func NewSyncProducer(client sarama.Client) sarama.SyncProducer {
 	return res
 }
 
-func NewConsumers(clients *events.KafkaInteractionConsumer) []events.Consumer {
+func NewConsumers(clients events.Consumer) []events.Consumer {
 	return []events.Consumer{clients}
 }

@@ -56,6 +56,7 @@ type UserCollectionBiz struct {
 
 type InteractionDAOInterface interface {
 	IncrViewCount(ctx context.Context, biz string, bizId int64) error
+	BatchIncrViewCount(ctx context.Context, biz []string, bizIds []int64) error
 	InsertLikeInfo(ctx context.Context, biz string, bizId, uid int64) error
 	GetLikeInfo(ctx context.Context, biz string, bizId, uid int64) (UserLikeBiz, error)
 	DeleteLikeInfo(ctx context.Context, biz string, bizId, uid int64) error
@@ -230,5 +231,22 @@ func (dao *GormInteractionDAO) DeleteCollectionInfo(ctx context.Context, biz str
 				"collect_count": gorm.Expr("collect_count - 1"),
 				"updated_at":    now,
 			}).Error
+	})
+}
+
+// BatchIncrViewCount increments the view count for multiple businesses and IDs.
+// biz and bizIds should be of the same length.
+func (dao *GormInteractionDAO) BatchIncrViewCount(ctx context.Context, biz []string, bizIds []int64) error {
+	// p.s. If the bizid are equal, we can combine them into one, than update it using N
+	return dao.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txDao := NewGormInteractionDAO(tx)
+
+		for i, b := range biz {
+			err := txDao.IncrViewCount(ctx, b, bizIds[i])
+			if err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }

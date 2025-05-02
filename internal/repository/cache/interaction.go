@@ -23,6 +23,8 @@ const (
 type InteractionCacheInterface interface {
 	// IncrViewCntIfPresent increments the view count if the interaction exists
 	IncrViewCntIfPresent(ctx context.Context, biz string, bizId int64) error
+	// BatchIncrViewCntIfPresent increments the view count for multiple businesses and IDs if they exist
+	BatchIncrViewCntIfPresent(ctx context.Context, biz []string, bizIds []int64) error
 	IncrLikeCntIfPresent(ctx context.Context, biz string, bizId int64) error
 	IncrCollectCntIfPresent(ctx context.Context, biz string, bizId int64) error
 	DecrLikeCntIfPresent(ctx context.Context, biz string, bizId int64) error
@@ -106,4 +108,29 @@ func (r *RedisInteractionCache) Set(ctx context.Context, biz string, bizId int64
 // DecrCollectCntIfPresent decrements the collect count if the interaction exists
 func (r *RedisInteractionCache) DecrCollectCntIfPresent(ctx context.Context, biz string, bizId int64) error {
 	return r.client.Eval(ctx, luaIncrCnt, []string{r.Key(biz, bizId)}, fieldCollectCount, -1).Err()
+}
+
+// BatchIncrViewCntIfPresent increments the view count for multiple businesses and IDs if they exist
+func (r *RedisInteractionCache) BatchIncrViewCntIfPresent(ctx context.Context, biz []string, bizIds []int64) error {
+	// Check if length of biz and bizIds match
+	if len(biz) != len(bizIds) {
+		return fmt.Errorf("biz and bizIds arrays must have the same length")
+	}
+
+	// If there's nothing to process, return early
+	if len(biz) == 0 {
+		return nil
+	}
+
+	// Use a pipeline to batch process the commands
+	pipeline := r.client.Pipeline()
+
+	// Queue up all Eval commands in the pipeline
+	for i := 0; i < len(biz); i++ {
+		pipeline.Eval(ctx, luaIncrCnt, []string{r.Key(biz[i], bizIds[i])}, fieldViewCount, 1)
+	}
+
+	// Execute all commands in the pipeline
+	_, err := pipeline.Exec(ctx)
+	return err
 }

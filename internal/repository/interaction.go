@@ -12,6 +12,7 @@ import (
 
 type InteractionRepositoryInterface interface {
 	IncrViewCount(ctx context.Context, biz string, bizId int64) error
+	BatchIncrViewCount(ctx context.Context, biz []string, bizIds []int64) error
 	IncrLikeCount(ctx context.Context, biz string, bizId, uid int64) error
 	DecrLikeCount(ctx context.Context, biz string, bizId, uid int64) error
 	AddCollectionItem(ctx context.Context, biz string, bizId, cid, uid int64) error
@@ -139,6 +140,15 @@ func (r *InteractionRepository) RemoveCollectionItem(ctx context.Context, biz st
 		return err
 	}
 	return r.cache.DecrCollectCntIfPresent(ctx, biz, bizId)
+}
+
+// BatchIncrViewCount increments the view count for multiple businesses and IDs
+func (r *InteractionRepository) BatchIncrViewCount(ctx context.Context, biz []string, bizIds []int64) error {
+	err := r.dao.BatchIncrViewCount(ctx, biz, bizIds)
+	if err != nil {
+		return err
+	}
+	return r.cache.BatchIncrViewCntIfPresent(ctx, biz, bizIds)
 }
 
 func (r *InteractionRepository) toDomain(interaction dao.Interaction) domain.Interaction {

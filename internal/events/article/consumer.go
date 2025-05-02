@@ -19,8 +19,8 @@ type KafkaInteractionConsumer struct {
 	repo   repository.InteractionRepositoryInterface
 }
 
-func NewKafkaInteractionConsumer(client sarama.Client, repo repository.InteractionRepositoryInterface) *KafkaInteractionConsumer {
-	return &KafkaInteractionConsumer{
+func NewKafkaInteractionConsumer(client sarama.Client, repo repository.InteractionRepositoryInterface) Consumer {
+	return &KafkaInteractionBatchConsumer{
 		client: client,
 		repo:   repo,
 	}

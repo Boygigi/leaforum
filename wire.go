@@ -24,7 +24,7 @@ func InitApp() *App {
 		ioc.InitKafka,
 		ioc.NewSyncProducer,
 		ioc.NewConsumers,
-		events.NewKafkaInteractionConsumer,
+		events.NewKafkaInteractionBatchConsumer,
 		events.NewKafkaProducer,
 		dao.NewUserDAO,
 		article.NewArticleDAO,

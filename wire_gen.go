@@ -50,8 +50,8 @@ func InitApp() *App {
 	interactionServiceInterface := service.NewInteractionService(interactionRepositoryInterface)
 	articleHandler := web.NewArticleHandler(articleServiceInterface, interactionServiceInterface)
 	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
-	kafkaInteractionConsumer := article2.NewKafkaInteractionConsumer(client, interactionRepositoryInterface)
-	v2 := ioc.NewConsumers(kafkaInteractionConsumer)
+	consumer := article2.NewKafkaInteractionBatchConsumer(client, interactionRepositoryInterface)
+	v2 := ioc.NewConsumers(consumer)
 	app := &App{
 		Server:    engine,
 		Consumers: v2,
