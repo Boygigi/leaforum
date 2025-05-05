@@ -119,8 +119,34 @@ func (a *ArticleHandler) Like(c *gin.Context) {
 		return
 	}
 
-	var err error
+	// First get the current state
+	interaction, err := a.interactionSvc.Get(c, a.biz, req.ID, userID.(int64))
+	if err != nil {
+		// If the interaction doesn't exist yet, that's fine
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(500, gin.H{"error": "Failed to get article interaction status"})
+			return
+		}
+	}
 
+	// Check if the current state matches the requested state
+	if req.Like && interaction.Liked {
+		// Already liked, just return success
+		c.JSON(200, gin.H{
+			"message": "Already liked",
+			"liked":   true,
+		})
+		return
+	} else if !req.Like && !interaction.Liked {
+		// Already not liked, just return success
+		c.JSON(200, gin.H{
+			"message": "Already not liked",
+			"liked":   false,
+		})
+		return
+	}
+
+	// States don't match, need to update
 	if req.Like {
 		err = a.interactionSvc.Like(c, a.biz, req.ID, userID.(int64))
 	} else {
@@ -134,6 +160,7 @@ func (a *ArticleHandler) Like(c *gin.Context) {
 
 	c.JSON(200, gin.H{
 		"message": "Success",
+		"liked":   req.Like,
 	})
 }
 

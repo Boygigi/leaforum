@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/inannan423/leaforum/internal/domain"
 	events "github.com/inannan423/leaforum/internal/events/article"
@@ -16,6 +17,8 @@ type ArticleServiceInterface interface {
 	Publish(ctx context.Context, article domain.Article) (int64, error)
 	Withdraw(ctx context.Context, article domain.Article) error
 	List(ctx context.Context, offset, limit int, uid int64) ([]domain.Article, error)
+	// ListPublic returns a list of public articles within 7 days.
+	ListPublic(ctx context.Context, startTime time.Time, offset, limit int) ([]domain.Article, error)
 	FindById(ctx context.Context, id, uid int64) (domain.Article, error)
 	FindPublicArticleById(ctx context.Context, id int64, uid int64) (domain.Article, error)
 }

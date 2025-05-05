@@ -19,6 +19,7 @@ type InteractionServiceInterface interface {
 	Collect(ctx context.Context, biz string, bizId int64, cid, uid int64) error
 	CancelCollect(ctx context.Context, biz string, bizId int64, cid, uid int64) error
 	Get(ctx context.Context, biz string, bizId, uid int64) (domain.Interaction, error)
+	GetByIds(ctx context.Context, biz string, ids []int64) (map[int64]domain.Interaction, error)
 }
 
 type InteractionService struct {
@@ -39,11 +40,35 @@ func (s *InteractionService) IncrViewCount(ctx context.Context, biz string, id i
 
 // Like adds a like for a specific business and ID
 func (s *InteractionService) Like(ctx context.Context, biz string, bizId, uid int64) error {
+	// First check if the user already liked the item
+	liked, err := s.repo.Liked(ctx, biz, bizId, uid)
+	if err != nil {
+		return err
+	}
+
+	// If already liked, don't do anything (idempotent)
+	if liked {
+		return nil
+	}
+
+	// User hasn't liked yet, so add the like
 	return s.repo.IncrLikeCount(ctx, biz, bizId, uid)
 }
 
 // CancelLike removes a like for a specific business and ID
 func (s *InteractionService) CancelLike(ctx context.Context, biz string, bizId, uid int64) error {
+	// First check if the user already liked the item
+	liked, err := s.repo.Liked(ctx, biz, bizId, uid)
+	if err != nil {
+		return err
+	}
+
+	// If not liked, don't do anything (idempotent)
+	if !liked {
+		return nil
+	}
+
+	// User has liked, so remove the like
 	return s.repo.DecrLikeCount(ctx, biz, bizId, uid)
 }
 
