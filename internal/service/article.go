@@ -85,3 +85,8 @@ func (a *ArticleService) FindPublicArticleById(ctx context.Context, id int64, ui
 	}
 	return article, err
 }
+
+// ListPublic retrieves a list of public articles within 7 days.
+func (a *ArticleService) ListPublic(ctx context.Context, startTime time.Time, offset, limit int) ([]domain.Article, error) {
+	return a.repo.ListPublic(ctx, startTime, offset, limit)
+}

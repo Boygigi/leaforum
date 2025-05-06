@@ -3,6 +3,7 @@ package main
 import (
 	"context" // Import context package
 	"fmt"
+	"time"
 )
 
 func main() {
@@ -25,6 +26,9 @@ func main() {
 		fmt.Println("Consumer ", c, "started")
 	}
 
+	// Start the cron jobs
+	app.Cron.Start()
+
 	logo := `
                     ___           ___           ___           ___           ___           ___           ___     
                    /\__\         /\  \         /\__\         /\  \         /\  \         /\  \         /\  \    
@@ -44,5 +48,18 @@ func main() {
 	// Run the server on port 8080
 	if err := app.Server.Run(":8080"); err != nil {
 		panic("failed to run server")
+	}
+
+	// Stop the cron jobs when the application is stopped
+	ctx := app.Cron.Stop()
+	tm := time.NewTimer(10 * time.Minute)
+
+	// Wait for the cron jobs to finish or timeout
+	select {
+	case <-ctx.Done():
+		fmt.Println("Cron jobs stopped")
+	// If the timer cancel, select this case to continue
+	case <-tm.C:
+		fmt.Println("Cron jobs timed out")
 	}
 }

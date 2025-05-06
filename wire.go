@@ -16,6 +16,8 @@ import (
 	"github.com/inannan423/leaforum/ioc"
 )
 
+var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache.NewRedisRankingCache, service.NewBatchRankingService, cache.NewLocalRankingCache)
+
 // InitApp will generate a new gin.Engine instance.
 func InitApp() *App {
 	wire.Build(
@@ -24,18 +26,27 @@ func InitApp() *App {
 		ioc.InitKafka,
 		ioc.NewSyncProducer,
 		ioc.NewConsumers,
+
 		events.NewKafkaInteractionBatchConsumer,
 		events.NewKafkaProducer,
+
 		dao.NewUserDAO,
 		article.NewArticleDAO,
 		provideDuration,
+
+		rankingServiceSet,
+		ioc.InitRankingJob,
+		ioc.InitJobs,
+
 		cache.NewUserCache,
 		cache.NewCodeCache,
 		cache.NewRedisArticleCache,
+
 		dao.NewGormInteractionDAO,
 		cache.NewRedisInteractionCache,
 		repository.NewInteractionRepository,
 		service.NewInteractionService,
+
 		repository.NewUserRepository,
 		repository.NewCodeRepository,
 		repository.NewCachedArticleRepository,

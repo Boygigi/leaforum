@@ -18,6 +18,7 @@ type ArticleDaoInterface interface {
 	FindByAuthor(ctx context.Context, authorID int64, offset, limit int) ([]Article, error)
 	FindById(ctx context.Context, id, uid int64) (Article, error)
 	FindPublicArticleById(ctx context.Context, id int64) (PublishArticle, error)
+	ListPublic(ctx context.Context, startTime time.Time, offset, limit int) ([]PublishArticle, error)
 }
 
 type ArticleGORMDAO struct {
@@ -191,4 +192,14 @@ func (dao *ArticleGORMDAO) FindPublicArticleById(ctx context.Context, id int64) 
 	var pub PublishArticle
 	err := dao.db.WithContext(ctx).Where("id = ?", id).First(&pub).Error
 	return pub, err
+}
+
+// ListPublic retrieves a list of public articles within 7 days
+func (dao *ArticleGORMDAO) ListPublic(ctx context.Context, startTime time.Time, offset, limit int) ([]PublishArticle, error) {
+	var articles []PublishArticle
+	res := dao.db.WithContext(ctx).Where("updated_at < ?", startTime.UnixMilli()).Order("updated_at DESC").Offset(offset).Limit(limit).Find(&articles)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	return articles, nil
 }

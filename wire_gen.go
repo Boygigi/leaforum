@@ -7,6 +7,7 @@
 package main
 
 import (
+	"github.com/google/wire"
 	article2 "github.com/inannan423/leaforum/internal/events/article"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/cache"
@@ -52,14 +53,23 @@ func InitApp() *App {
 	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
 	consumer := article2.NewKafkaInteractionBatchConsumer(client, interactionRepositoryInterface)
 	v2 := ioc.NewConsumers(consumer)
+	redisRankingCache := cache.NewRedisRankingCache(cmdable)
+	localRankingCache := cache.NewLocalRankingCache()
+	rankingRepositoryInterface := repository.NewCachedRankingRepository(redisRankingCache, localRankingCache)
+	rankingServiceInterface := service.NewBatchRankingService(articleServiceInterface, interactionServiceInterface, rankingRepositoryInterface)
+	rankingJob := ioc.InitRankingJob(rankingServiceInterface)
+	cron := ioc.InitJobs(rankingJob)
 	app := &App{
 		Server:    engine,
 		Consumers: v2,
+		Cron:      cron,
 	}
 	return app
 }
 
 // wire.go:
+
+var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache.NewRedisRankingCache, service.NewBatchRankingService, cache.NewLocalRankingCache)
 
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {

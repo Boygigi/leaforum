@@ -64,6 +64,7 @@ type InteractionDAOInterface interface {
 	InsertCollectionBiz(ctx context.Context, cb UserCollectionBiz) error
 	GetCollectionInfo(ctx context.Context, biz string, bizId, uid int64) (UserCollectionBiz, error)
 	DeleteCollectionInfo(ctx context.Context, biz string, bizId, uid int64) error
+	GetByIds(ctx context.Context, biz string, ids []int64) ([]Interaction, error)
 }
 
 type GormInteractionDAO struct {
@@ -232,6 +233,16 @@ func (dao *GormInteractionDAO) DeleteCollectionInfo(ctx context.Context, biz str
 				"updated_at":    now,
 			}).Error
 	})
+}
+
+// GetByIds retrieves interactions for multiple IDs
+func (dao *GormInteractionDAO) GetByIds(ctx context.Context, biz string, ids []int64) ([]Interaction, error) {
+	var interactions []Interaction
+	err := dao.db.WithContext(ctx).Where("biz = ? AND biz_id IN ?", biz, ids).Find(&interactions).Error
+	if err != nil {
+		return nil, err
+	}
+	return interactions, nil
 }
 
 // BatchIncrViewCount increments the view count for multiple businesses and IDs.

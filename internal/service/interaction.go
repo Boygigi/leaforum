@@ -147,3 +147,8 @@ func (s *InteractionService) Get(ctx context.Context, biz string, bizId, uid int
 func (s *InteractionService) CancelCollect(ctx context.Context, biz string, bizId int64, cid, uid int64) error {
 	return s.repo.RemoveCollectionItem(ctx, biz, bizId, cid, uid)
 }
+
+// GetByIds retrieves interactions for multiple IDs
+func (s *InteractionService) GetByIds(ctx context.Context, biz string, ids []int64) (map[int64]domain.Interaction, error) {
+	return s.repo.GetByIds(ctx, biz, ids)
+}

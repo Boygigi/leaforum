@@ -20,6 +20,7 @@ type InteractionRepositoryInterface interface {
 	Liked(ctx context.Context, biz string, bizId, uid int64) (bool, error)
 	Collected(ctx context.Context, biz string, bizId, uid int64) (bool, error)
 	RemoveCollectionItem(ctx context.Context, biz string, bizId, cid, uid int64) error
+	GetByIds(ctx context.Context, biz string, ids []int64) (map[int64]domain.Interaction, error)
 }
 
 type InteractionRepository struct {
@@ -157,4 +158,19 @@ func (r *InteractionRepository) toDomain(interaction dao.Interaction) domain.Int
 		LikeCnt:    interaction.LikeCount,
 		CollectCnt: interaction.CollectCount,
 	}
+}
+
+// GetByIds retrieves interaction information for multiple businesses and IDs
+func (r *InteractionRepository) GetByIds(ctx context.Context, biz string, ids []int64) (map[int64]domain.Interaction, error) {
+	interactions, err := r.dao.GetByIds(ctx, biz, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	res := make(map[int64]domain.Interaction)
+	for _, interaction := range interactions {
+		res[interaction.BizID] = r.toDomain(interaction)
+	}
+
+	return res, nil
 }

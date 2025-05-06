@@ -20,6 +20,7 @@ type ArticleRepositoryInterface interface {
 	List(ctx context.Context, offset, limit int, uid int64) ([]domain.Article, error)
 	FindById(ctx context.Context, id, uid int64) (domain.Article, error)
 	FindPublicArticleById(ctx context.Context, id int64) (domain.Article, error)
+	ListPublic(ctx context.Context, startTime time.Time, offset, limit int) ([]domain.Article, error)
 }
 
 // CachedArticleRepository is a cached implementation of the article repository
@@ -228,4 +229,27 @@ func (c *CachedArticleRepository) FindPublicArticleById(ctx context.Context, id 
 	}()
 
 	return res, nil
+}
+
+// ListPublic retrieves a list of public articles within 7 days
+func (c *CachedArticleRepository) ListPublic(ctx context.Context, startTime time.Time, offset, limit int) ([]domain.Article, error) {
+	res, err := c.dao.ListPublic(ctx, startTime, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	// turn the result to domain.Article
+	articles := make([]domain.Article, len(res))
+	for i, article := range res {
+		articles[i] = domain.Article{
+			ID:        article.ID,
+			Title:     article.Title,
+			Content:   article.Content,
+			Status:    domain.ArticleStatus(article.Status),
+			CreatedAt: time.UnixMilli(article.CreatedAt),
+			UpdatedAt: time.UnixMilli(article.UpdatedAt),
+		}
+	}
+
+	return articles, nil
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/ecodeclub/ekit/queue"
 	"github.com/inannan423/leaforum/internal/domain"
+	"github.com/inannan423/leaforum/internal/repository"
 )
 
 type RankingServiceInterface interface {
@@ -19,20 +20,22 @@ type BatchRankingService struct {
 	intrSvc   InteractionServiceInterface
 	batchSize int
 	n         int
-
+	repo      repository.RankingRepositoryInterface
 	scoreFunc func(t time.Time, likeCnt int64) float64
 }
 
 // NewBatchRankingService creates a new BatchRankingService
-func NewBatchRankingService(artSvc ArticleServiceInterface, intrSvc InteractionServiceInterface) RankingServiceInterface {
+func NewBatchRankingService(artSvc ArticleServiceInterface, intrSvc InteractionServiceInterface, repo repository.RankingRepositoryInterface) RankingServiceInterface {
 	return &BatchRankingService{
 		artSvc:    artSvc,
 		intrSvc:   intrSvc,
 		batchSize: 100,
 		n:         100,
+		repo:      repo,
 		scoreFunc: func(t time.Time, likeCnt int64) float64 {
 			// HackNews ranking algorithm
-			return float64(likeCnt-1) / math.Pow(float64(likeCnt+2), 1.5)
+			ms := time.Since(t).Seconds()
+			return float64(likeCnt-1) / math.Pow(float64(ms+2), 1.5)
 		},
 	}
 }
@@ -46,8 +49,7 @@ func (s *BatchRankingService) TopN(ctx context.Context) error {
 	}
 
 	// Store the articles in redis
-
-	return nil
+	return s.repo.ReplaceTopN(ctx, articles)
 }
 
 // topN calculates the ranking score
@@ -111,7 +113,9 @@ func (s *BatchRankingService) topN(ctx context.Context) ([]domain.Article, error
 			}
 		}
 
-		if len(articles) < s.batchSize {
+		// If the time difference between the last article and now is greater than 7 days, break
+		// to ignore the articles that are too old
+		if len(articles) < s.batchSize || now.Sub(articles[len(articles)-1].UpdatedAt).Hours() > 24*7 {
 			// If the number of articles is less than the batch size, we have reached the end
 			break
 		}
