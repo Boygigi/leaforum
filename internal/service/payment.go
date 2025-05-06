@@ -9,7 +9,8 @@ import (
 	events "github.com/inannan423/leaforum/internal/events/article"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/wechatpay-apiv3/wechatpay-go/core"
-	"github.com/wechatpay-apiv3/wechatpay-go/services/partnerpayments/native"
+	"github.com/wechatpay-apiv3/wechatpay-go/services/payments"
+	"github.com/wechatpay-apiv3/wechatpay-go/services/payments/native"
 )
 
 type PaymentServiceInterface interface {
@@ -60,9 +61,8 @@ func (n *NativePaymentService) Prepay(ctx context.Context, payment domain.Paymen
 		return "", err
 	}
 	resp, result, err := n.svc.Prepay(ctx, native.PrepayRequest{
-		// Wechat has changed the parameter name from Appid to SpAppid
-		SpAppid:     core.String(n.appID),
-		SpMchid:     core.String(n.mchid),
+		Appid:       core.String(n.appID),
+		Mchid:       core.String(n.mchid),
 		Description: core.String(payment.Description),
 		// A unique identifier for the order
 		OutTradeNo: core.String(payment.BizTradeNo),
@@ -80,4 +80,45 @@ func (n *NativePaymentService) Prepay(ctx context.Context, payment domain.Paymen
 	}
 
 	return *resp.CodeUrl, nil
+}
+
+func (n *NativePaymentService) HandleCallback(ctx context.Context, txn *payments.Transaction) error {
+	return n.updateByTxn(ctx, txn)
+}
+
+func (n *NativePaymentService) updateByTxn(ctx context.Context, txn *payments.Transaction) error {
+	// 将微信支付的状态转换为我们自己的状态
+	status, ok := n.status[*txn.TradeState]
+
+	if !ok {
+		return fmt.Errorf("unknown status: %s", *txn.TradeState)
+	}
+
+	err := n.repo.UpdatePayment(ctx, domain.Payment{
+		BizTradeNo: *txn.OutTradeNo,
+		TxnID:      *txn.TransactionId,
+		Status:     status,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// SyncWechatInfo 兜底查询，与微信进行对账
+func (n *NativePaymentService) SyncWechatInfo(ctx context.Context, BizTradeNo string) error {
+	txn, _, err := n.svc.QueryOrderByOutTradeNo(ctx, native.QueryOrderByOutTradeNoRequest{
+		OutTradeNo: core.String(BizTradeNo),
+		Mchid:      core.String(n.mchid),
+	})
+	if err != nil {
+		return err
+	}
+	return n.updateByTxn(ctx, txn)
+}
+
+func (n *NativePaymentService) FindExpiredPayment(ctx context.Context, offset int, limit int, t time.Time) ([]domain.Payment, error) {
+	return n.repo.FindExpiredPayments(ctx, offset, limit, t)
 }
