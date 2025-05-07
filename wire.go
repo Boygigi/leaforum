@@ -18,8 +18,15 @@ import (
 
 var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache.NewRedisRankingCache, service.NewBatchRankingService, cache.NewLocalRankingCache)
 
-// 添加评论服务依赖注入集合
 var commentServiceSet = wire.NewSet(dao.NewGORMCommentDAO, cache.NewRedisCommentCache, repository.NewCachedCommentRepository, service.NewCommentService, web.NewCommentHandler)
+
+var followServiceSet = wire.NewSet(
+	dao.NewFollowRelationDAO,
+	cache.NewRedisFollowCache,
+	repository.NewFollowRepository,
+	service.NewFollowService,
+	web.NewFollowHandler,
+)
 
 // InitApp will generate a new gin.Engine instance.
 func InitApp() *App {
@@ -38,7 +45,8 @@ func InitApp() *App {
 		provideDuration,
 
 		rankingServiceSet,
-		commentServiceSet, // 添加评论服务集合
+		commentServiceSet,
+		followServiceSet,
 		ioc.InitRankingJob,
 		ioc.InitJobs,
 

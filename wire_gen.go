@@ -54,7 +54,12 @@ func InitApp() *App {
 	commentRepository := repository.NewCachedCommentRepository(commentDAO, cmdable)
 	commentService := service.NewCommentService(commentRepository)
 	commentHandler := web.NewCommentHandler(commentService)
-	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler)
+	followRelationDAO := dao.NewFollowRelationDAO(db)
+	followCache := cache.NewRedisFollowCache(cmdable)
+	followRepository := repository.NewFollowRepository(followRelationDAO, followCache)
+	followService := service.NewFollowService(followRepository)
+	followHandler := web.NewFollowHandler(followService)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler, followHandler)
 	consumer := article2.NewKafkaInteractionBatchConsumer(client, interactionRepositoryInterface)
 	v2 := ioc.NewConsumers(consumer)
 	redisRankingCache := cache.NewRedisRankingCache(cmdable)
@@ -75,8 +80,9 @@ func InitApp() *App {
 
 var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache.NewRedisRankingCache, service.NewBatchRankingService, cache.NewLocalRankingCache)
 
-// 添加评论服务依赖注入集合
 var commentServiceSet = wire.NewSet(dao.NewGORMCommentDAO, cache.NewRedisCommentCache, repository.NewCachedCommentRepository, service.NewCommentService, web.NewCommentHandler)
+
+var followServiceSet = wire.NewSet(dao.NewFollowRelationDAO, cache.NewRedisFollowCache, repository.NewFollowRepository, service.NewFollowService, web.NewFollowHandler)
 
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {
