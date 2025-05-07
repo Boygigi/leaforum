@@ -31,6 +31,8 @@ type UserDAOInterface interface {
 	GetByPhone(ctx context.Context, phone string) (User, error)
 	// GetByWeChat retrieves a user by WeChat OpenID from the database
 	GetByWeChat(ctx context.Context, openID string) (User, error)
+	// UpdateBalance updates the user's balance in the database
+	UpdateBalance(ctx context.Context, userID int64, amount int64) error
 }
 
 type GormUserDAO struct {
@@ -54,6 +56,7 @@ type User struct {
 	UpdateAt      int64
 	WeChatUnionID sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
 	WeChatOpenID  sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
+	Balance       int64          `gorm:"default:0"` // 用户余额，单位：分
 }
 
 // Insert inserts a new user into the database
@@ -135,4 +138,11 @@ func (ud *GormUserDAO) GetByWeChat(ctx context.Context, openID string) (User, er
 		return User{}, err
 	}
 	return user, nil
+}
+
+// UpdateBalance updates the user's balance in the database
+func (ud *GormUserDAO) UpdateBalance(ctx context.Context, userID int64, amount int64) error {
+	return ud.db.WithContext(ctx).Model(&User{}).Where("id = ?", userID).
+		Update("balance", gorm.Expr("balance + ?", amount)).
+		Update("update_at", time.Now().UnixMilli()).Error
 }

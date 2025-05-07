@@ -10,4 +10,5 @@ type User struct {
 	UpdateAt   int64
 	Phone      string
 	WeChatInfo WechatInfo
+	Balance    int64 // 用户余额，单位：分
 }

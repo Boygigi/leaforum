@@ -26,6 +26,7 @@ type UserRepositoryInterface interface {
 	Update(ctx context.Context, u domain.User) error
 	Delete(ctx context.Context, id int64) error
 	GetByWeChat(ctx context.Context, openID string) (domain.User, error)
+	UpdateBalance(ctx context.Context, userID int64, amount int64) error
 }
 
 type CachedUserRepository struct {
@@ -145,6 +146,7 @@ func (r *CachedUserRepository) entityToDomain(u dao.User) domain.User {
 		Password: u.Password,
 		CreateAt: u.CreateAt,
 		UpdateAt: u.UpdateAt,
+		Balance:  u.Balance,
 		WeChatInfo: domain.WechatInfo{
 			UnionID: u.WeChatUnionID.String,
 			OpenID:  u.WeChatOpenID.String,
@@ -162,4 +164,17 @@ func (r *CachedUserRepository) GetByWeChat(ctx context.Context, openID string) (
 		return domain.User{}, err
 	}
 	return r.entityToDomain(user), nil
+}
+
+// UpdateBalance updates the user's balance
+func (r *CachedUserRepository) UpdateBalance(ctx context.Context, userID int64, amount int64) error {
+	err := r.dao.UpdateBalance(ctx, userID, amount)
+	if err != nil {
+		return err
+	}
+
+	// 清除缓存以便下次获取最新的余额
+	r.cache.Del(ctx, userID)
+
+	return nil
 }

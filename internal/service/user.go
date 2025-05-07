@@ -22,6 +22,7 @@ type UserServiceInterface interface {
 	DeleteUser(ctx context.Context, userID int64) error
 	FindOrCreateUserByPhone(ctx context.Context, phone string) (domain.User, error)
 	FindOrCreateUserByWeChat(ctx context.Context, info domain.WechatInfo) (domain.User, error)
+	UpdateUserBalance(ctx context.Context, userID int64, amount int64) error
 }
 
 type UserService struct {
@@ -152,4 +153,9 @@ func (svc *UserService) FindOrCreateUserByWeChat(ctx context.Context, info domai
 		return u, err
 	}
 	return svc.repo.GetByWeChat(ctx, info.OpenID) // Return the newly created user
+}
+
+// UpdateUserBalance updates the user's balance
+func (svc *UserService) UpdateUserBalance(ctx context.Context, userID int64, amount int64) error {
+	return svc.repo.UpdateBalance(ctx, userID, amount)
 }

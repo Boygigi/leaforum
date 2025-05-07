@@ -16,6 +16,7 @@ import (
 type PaymentServiceInterface interface {
 	// Prepay returns a prepayment URL for the given payment.
 	Prepay(ctx context.Context, payment domain.Payment) (string, error)
+	GetPayment(ctx context.Context, bizTradeNo string) (domain.Payment, error)
 }
 
 type NativePaymentService struct {
@@ -121,4 +122,8 @@ func (n *NativePaymentService) SyncWechatInfo(ctx context.Context, BizTradeNo st
 
 func (n *NativePaymentService) FindExpiredPayment(ctx context.Context, offset int, limit int, t time.Time) ([]domain.Payment, error) {
 	return n.repo.FindExpiredPayments(ctx, offset, limit, t)
+}
+
+func (n *NativePaymentService) GetPayment(ctx context.Context, bizTradeNo string) (domain.Payment, error) {
+	return n.repo.GetPayment(ctx, bizTradeNo)
 }

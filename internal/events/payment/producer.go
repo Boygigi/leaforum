@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/IBM/sarama"
+	"github.com/inannan423/leaforum/internal/domain"
 )
 
 type PaymentProducerInterface interface {
@@ -30,4 +31,16 @@ func (s *SaramaPaymentProducer) ProducePaymentEvent(ctx context.Context, evt Pay
 		Value: sarama.ByteEncoder(data),
 	})
 	return err
+}
+
+func (p PaymentEvent) ToRewardDomainStatus() domain.RewardStatus {
+	switch p.Status {
+	case 1:
+		return domain.RewardStatusInit
+	case 2:
+		return domain.RewardStatusPaid
+	case 3, 4:
+		return domain.RewardStatusFailed
+	}
+	return domain.RewardStatusUnknown
 }

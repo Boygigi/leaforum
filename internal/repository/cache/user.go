@@ -20,6 +20,8 @@ type UserCacheInterface interface {
 	Set(ctx context.Context, user domain.User) error
 	// Key generates a cache key for the user based on the user ID
 	Key(id int64) string
+	// Del deletes a user from the cache by ID
+	Del(ctx context.Context, id int64) error
 }
 
 // RedisUserCache is a struct that represents a cache for user data.
@@ -65,4 +67,9 @@ func (cache *RedisUserCache) Set(ctx context.Context, user domain.User) error {
 // Key generates a cache key for the user based on the user ID.
 func (cache *RedisUserCache) Key(id int64) string {
 	return fmt.Sprintf("user:info:%d", id)
+}
+
+// Del deletes a user from the cache by ID.
+func (cache *RedisUserCache) Del(ctx context.Context, id int64) error {
+	return cache.client.Del(ctx, cache.Key(id)).Err()
 }
