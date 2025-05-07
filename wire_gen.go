@@ -50,7 +50,11 @@ func InitApp() *App {
 	interactionRepositoryInterface := repository.NewInteractionRepository(interactionDAOInterface, interactionCacheInterface)
 	interactionServiceInterface := service.NewInteractionService(interactionRepositoryInterface)
 	articleHandler := web.NewArticleHandler(articleServiceInterface, interactionServiceInterface)
-	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
+	commentDAO := dao.NewGORMCommentDAO(db)
+	commentRepository := repository.NewCachedCommentRepository(commentDAO, cmdable)
+	commentService := service.NewCommentService(commentRepository)
+	commentHandler := web.NewCommentHandler(commentService)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler)
 	consumer := article2.NewKafkaInteractionBatchConsumer(client, interactionRepositoryInterface)
 	v2 := ioc.NewConsumers(consumer)
 	redisRankingCache := cache.NewRedisRankingCache(cmdable)
@@ -70,6 +74,9 @@ func InitApp() *App {
 // wire.go:
 
 var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache.NewRedisRankingCache, service.NewBatchRankingService, cache.NewLocalRankingCache)
+
+// 添加评论服务依赖注入集合
+var commentServiceSet = wire.NewSet(dao.NewGORMCommentDAO, cache.NewRedisCommentCache, repository.NewCachedCommentRepository, service.NewCommentService, web.NewCommentHandler)
 
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {
