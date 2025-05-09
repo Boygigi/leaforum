@@ -28,8 +28,31 @@ var followServiceSet = wire.NewSet(
 	web.NewFollowHandler,
 )
 
+var searchServiceSet = wire.NewSet(
+	ioc.ElasticsearchSet,
+	ioc.SearchInitializerSet,
+	service.NewSearchService,
+	web.NewSearchHandler,
+)
+
+var userServiceSet = wire.NewSet(
+	dao.NewUserDAO,
+	cache.NewUserCache,
+	repository.NewUserRepository,
+	service.NewUserService,
+	web.NewUserHandler,
+)
+
+var articleServiceSet = wire.NewSet(
+	article.NewArticleDAO,
+	cache.NewRedisArticleCache,
+	repository.NewCachedArticleRepository,
+	service.NewArticleService,
+	web.NewArticleHandler,
+)
+
 // InitApp will generate a new gin.Engine instance.
-func InitApp() *App {
+func InitApp() (*App, error) {
 	wire.Build(
 		ioc.InitDB,
 		ioc.InitRedis,
@@ -40,34 +63,27 @@ func InitApp() *App {
 		events.NewKafkaInteractionBatchConsumer,
 		events.NewKafkaProducer,
 
-		dao.NewUserDAO,
-		article.NewArticleDAO,
 		provideDuration,
 
 		rankingServiceSet,
 		commentServiceSet,
 		followServiceSet,
+		searchServiceSet,
+		userServiceSet,
+		articleServiceSet,
 		ioc.InitRankingJob,
 		ioc.InitJobs,
 
-		cache.NewUserCache,
 		cache.NewCodeCache,
-		cache.NewRedisArticleCache,
 
 		dao.NewGormInteractionDAO,
 		cache.NewRedisInteractionCache,
 		repository.NewInteractionRepository,
 		service.NewInteractionService,
 
-		repository.NewUserRepository,
 		repository.NewCodeRepository,
-		repository.NewCachedArticleRepository,
-		service.NewUserService,
 		service.NewCodeService,
-		service.NewArticleService,
 		ioc.InitSMS,
-		web.NewUserHandler,
-		web.NewArticleHandler,
 		ioc.InitOauth2WeChat,
 		web.NewOAuth2WechatHandler,
 		ioc.InitGin,
@@ -75,7 +91,7 @@ func InitApp() *App {
 		wire.Struct(new(App), "*"),
 	)
 
-	return new(App)
+	return new(App), nil
 }
 
 // provideDuration provides the cache expiration duration

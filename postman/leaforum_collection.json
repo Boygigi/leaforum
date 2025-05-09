@@ -778,6 +778,134 @@
 					}
 				}
 			]
+		},
+		{
+			"name": "Search",
+			"description": "搜索相关接口",
+			"item": [
+				{
+					"name": "Search Users",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/search/users?query=测试&page=1&page_size=10",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"search",
+								"users"
+							],
+							"query": [
+								{
+									"key": "query",
+									"value": "测试",
+									"description": "搜索关键词"
+								},
+								{
+									"key": "page",
+									"value": "1",
+									"description": "页码，默认为1"
+								},
+								{
+									"key": "page_size",
+									"value": "10",
+									"description": "每页条数，默认为10"
+								}
+							]
+						},
+						"description": "搜索用户，支持按姓名、邮箱、手机号搜索"
+					}
+				},
+				{
+					"name": "Search Articles",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/search/articles?query=测试&page=1&page_size=10",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"search",
+								"articles"
+							],
+							"query": [
+								{
+									"key": "query",
+									"value": "测试",
+									"description": "搜索关键词"
+								},
+								{
+									"key": "page",
+									"value": "1",
+									"description": "页码，默认为1"
+								},
+								{
+									"key": "page_size",
+									"value": "10",
+									"description": "每页条数，默认为10"
+								}
+							]
+						},
+						"description": "搜索文章，支持按标题、内容、摘要、作者名搜索，默认只搜索已发布的文章"
+					}
+				},
+				{
+					"name": "Search Articles By Author",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/search/articles/author/1?query=测试&page=1&page_size=10",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"search",
+								"articles",
+								"author",
+								"1"
+							],
+							"query": [
+								{
+									"key": "query",
+									"value": "测试",
+									"description": "搜索关键词"
+								},
+								{
+									"key": "page",
+									"value": "1",
+									"description": "页码，默认为1"
+								},
+								{
+									"key": "page_size",
+									"value": "10",
+									"description": "每页条数，默认为10"
+								}
+							]
+						},
+						"description": "按作者ID搜索文章，支持按标题、内容、摘要搜索"
+					}
+				}
+			]
 		}
 	]
 } 

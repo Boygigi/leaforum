@@ -25,15 +25,17 @@ type ArticleServiceInterface interface {
 
 // ArticleService implements the ArticleServiceInterface
 type ArticleService struct {
-	repo     repository.ArticleRepositoryInterface
-	producer events.Producer
+	repo      repository.ArticleRepositoryInterface
+	producer  events.Producer
+	searchSvc SearchService
 }
 
 // NewArticleService creates a new ArticleService
-func NewArticleService(repo repository.ArticleRepositoryInterface, producer events.Producer) ArticleServiceInterface {
+func NewArticleService(repo repository.ArticleRepositoryInterface, producer events.Producer, searchSvc SearchService) ArticleServiceInterface {
 	return &ArticleService{
-		repo:     repo,
-		producer: producer,
+		repo:      repo,
+		producer:  producer,
+		searchSvc: searchSvc,
 	}
 }
 
@@ -42,20 +44,64 @@ func (a *ArticleService) Save(ctx context.Context, article domain.Article) (int6
 	article.Status = domain.ArticleStatusDraft // Set the status to draft
 	if article.ID > 0 {
 		err := a.repo.Update(ctx, article)
+
+		// Update Elasticsearch index if update successful
+		if err == nil && a.searchSvc != nil {
+			// Get the full article to ensure we have all fields
+			fullArticle, findErr := a.repo.FindById(ctx, article.ID, article.Author.ID)
+			if findErr == nil {
+				_ = a.searchSvc.IndexArticle(ctx, fullArticle)
+			}
+		}
+
 		return article.ID, err
 	}
-	return a.repo.Create(ctx, article)
+
+	id, err := a.repo.Create(ctx, article)
+
+	// Index the new article to Elasticsearch
+	if err == nil && a.searchSvc != nil && id > 0 {
+		// Get the full article with ID to index
+		fullArticle, findErr := a.repo.FindById(ctx, id, article.Author.ID)
+		if findErr == nil {
+			_ = a.searchSvc.IndexArticle(ctx, fullArticle)
+		}
+	}
+
+	return id, err
 }
 
 // Publish publishes an article.
 func (a *ArticleService) Publish(ctx context.Context, article domain.Article) (int64, error) {
 	article.Status = domain.ArticleStatusPublished // Set the status to public
-	return a.repo.Sync(ctx, article)
+	id, err := a.repo.Sync(ctx, article)
+
+	// Index the article to Elasticsearch
+	if err == nil && a.searchSvc != nil {
+		// Get the full article to ensure we have all fields
+		fullArticle, findErr := a.repo.FindById(ctx, id, article.Author.ID)
+		if findErr == nil {
+			_ = a.searchSvc.IndexArticle(ctx, fullArticle)
+		}
+	}
+
+	return id, err
 }
 
 // Withdraw withdraws an article.
 func (a *ArticleService) Withdraw(ctx context.Context, article domain.Article) error {
-	return a.repo.SyncStatus(ctx, article.ID, article.Author.ID, domain.ArticleStatusPrivate)
+	err := a.repo.SyncStatus(ctx, article.ID, article.Author.ID, domain.ArticleStatusPrivate)
+
+	// Update Elasticsearch index to reflect the status change
+	if err == nil && a.searchSvc != nil {
+		// Get the full article to ensure we have all fields
+		fullArticle, findErr := a.repo.FindById(ctx, article.ID, article.Author.ID)
+		if findErr == nil {
+			_ = a.searchSvc.IndexArticle(ctx, fullArticle)
+		}
+	}
+
+	return err
 }
 
 // List retrieves a list of articles with pagination.

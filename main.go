@@ -4,6 +4,8 @@ import (
 	"context" // Import context package
 	"fmt"
 	"time"
+
+	"github.com/inannan423/leaforum/ioc"
 )
 
 func main() {
@@ -15,7 +17,13 @@ func main() {
 	}
 
 	// Initialize the dependencies
-	app := InitApp()
+	app, err := InitApp()
+	if err != nil {
+		panic(fmt.Errorf("failed to initialize application: %w", err))
+	}
+
+	// Initialize Elasticsearch indices
+	ioc.InitializeElasticsearchIndices(app.Search)
 
 	// Start consumers
 	for _, c := range app.Consumers {

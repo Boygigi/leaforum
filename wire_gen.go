@@ -16,13 +16,14 @@ import (
 	"github.com/inannan423/leaforum/internal/service"
 	"github.com/inannan423/leaforum/internal/web"
 	"github.com/inannan423/leaforum/ioc"
+	"github.com/inannan423/leaforum/pkg/elasticsearch"
 	"time"
 )
 
 // Injectors from wire.go:
 
 // InitApp will generate a new gin.Engine instance.
-func InitApp() *App {
+func InitApp() (*App, error) {
 	cmdable := ioc.InitRedis()
 	v := ioc.InitMiddlewares(cmdable)
 	db := ioc.InitDB()
@@ -30,7 +31,17 @@ func InitApp() *App {
 	duration := provideDuration()
 	userCacheInterface := cache.NewUserCache(cmdable, duration)
 	userRepositoryInterface := repository.NewUserRepository(userDAOInterface, userCacheInterface)
-	userServiceInterface := service.NewUserService(userRepositoryInterface)
+	elasticSearchConfig := ioc.ProvideElasticSearchConfig()
+	client, err := elasticsearch.NewClient(elasticSearchConfig)
+	if err != nil {
+		return nil, err
+	}
+	indexService := elasticsearch.NewBaseIndexService(client, elasticSearchConfig)
+	searchService := elasticsearch.NewBaseSearchService(client, elasticSearchConfig)
+	userSearchService := elasticsearch.NewUserSearchService(indexService, searchService)
+	articleSearchService := elasticsearch.NewArticleSearchService(indexService, searchService)
+	serviceSearchService := service.NewSearchService(userSearchService, articleSearchService)
+	userServiceInterface := service.NewUserService(userRepositoryInterface, serviceSearchService)
 	codeCacheInterface := cache.NewCodeCache(cmdable)
 	codeRepositoryInterface := repository.NewCodeRepository(codeCacheInterface)
 	smsService := ioc.InitSMS()
@@ -41,10 +52,10 @@ func InitApp() *App {
 	articleDaoInterface := article.NewArticleDAO(db)
 	articleCacheInterface := cache.NewRedisArticleCache(cmdable)
 	articleRepositoryInterface := repository.NewCachedArticleRepository(articleDaoInterface, articleCacheInterface, userRepositoryInterface)
-	client := ioc.InitKafka()
-	syncProducer := ioc.NewSyncProducer(client)
+	saramaClient := ioc.InitKafka()
+	syncProducer := ioc.NewSyncProducer(saramaClient)
 	producer := article2.NewKafkaProducer(syncProducer)
-	articleServiceInterface := service.NewArticleService(articleRepositoryInterface, producer)
+	articleServiceInterface := service.NewArticleService(articleRepositoryInterface, producer, serviceSearchService)
 	interactionDAOInterface := dao.NewGormInteractionDAO(db)
 	interactionCacheInterface := cache.NewRedisInteractionCache(cmdable)
 	interactionRepositoryInterface := repository.NewInteractionRepository(interactionDAOInterface, interactionCacheInterface)
@@ -59,8 +70,9 @@ func InitApp() *App {
 	followRepository := repository.NewFollowRepository(followRelationDAO, followCache)
 	followService := service.NewFollowService(followRepository)
 	followHandler := web.NewFollowHandler(followService)
-	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler, followHandler)
-	consumer := article2.NewKafkaInteractionBatchConsumer(client, interactionRepositoryInterface)
+	searchHandler := web.NewSearchHandler(serviceSearchService)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler, followHandler, searchHandler)
+	consumer := article2.NewKafkaInteractionBatchConsumer(saramaClient, interactionRepositoryInterface)
 	v2 := ioc.NewConsumers(consumer)
 	redisRankingCache := cache.NewRedisRankingCache(cmdable)
 	localRankingCache := cache.NewLocalRankingCache()
@@ -68,12 +80,14 @@ func InitApp() *App {
 	rankingServiceInterface := service.NewBatchRankingService(articleServiceInterface, interactionServiceInterface, rankingRepositoryInterface)
 	rankingJob := ioc.InitRankingJob(rankingServiceInterface)
 	cron := ioc.InitJobs(rankingJob)
+	defaultSearchInitializer := ioc.ProvideSearchInitializer(userSearchService, articleSearchService)
 	app := &App{
 		Server:    engine,
 		Consumers: v2,
 		Cron:      cron,
+		Search:    defaultSearchInitializer,
 	}
-	return app
+	return app, nil
 }
 
 // wire.go:
@@ -83,6 +97,12 @@ var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache
 var commentServiceSet = wire.NewSet(dao.NewGORMCommentDAO, cache.NewRedisCommentCache, repository.NewCachedCommentRepository, service.NewCommentService, web.NewCommentHandler)
 
 var followServiceSet = wire.NewSet(dao.NewFollowRelationDAO, cache.NewRedisFollowCache, repository.NewFollowRepository, service.NewFollowService, web.NewFollowHandler)
+
+var searchServiceSet = wire.NewSet(ioc.ElasticsearchSet, ioc.SearchInitializerSet, service.NewSearchService, web.NewSearchHandler)
+
+var userServiceSet = wire.NewSet(dao.NewUserDAO, cache.NewUserCache, repository.NewUserRepository, service.NewUserService, web.NewUserHandler)
+
+var articleServiceSet = wire.NewSet(article.NewArticleDAO, cache.NewRedisArticleCache, repository.NewCachedArticleRepository, service.NewArticleService, web.NewArticleHandler)
 
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {

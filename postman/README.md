@@ -16,6 +16,7 @@ The collection is organized into the following sections:
 - **Comments**: Comment management endpoints
 - **Follow**: User follow/unfollow functionality
 - **WeChat**: WeChat integration endpoints
+- **Search**: Search functionality endpoints
 
 ## Importing the Collection
 
@@ -71,3 +72,39 @@ Basic testing workflow:
 - All API requests and responses use JSON format
 - Most endpoints require authentication via JWT
 - For WeChat-related endpoints, you'll need valid WeChat OAuth codes 
+
+## Search API Testing
+
+The collection includes search-related endpoints that allow you to test the Elasticsearch functionality:
+
+### Search Users
+- Endpoint: GET `/search/users`
+- Query Parameters:
+  - `query`: 搜索关键词 (必填)
+  - `page`: 页码，默认为1
+  - `page_size`: 每页条数，默认为10
+- 功能: 支持按用户名、邮箱、手机号搜索用户
+
+### Search Articles
+- Endpoint: GET `/search/articles`
+- Query Parameters:
+  - `query`: 搜索关键词 (必填)
+  - `page`: 页码，默认为1
+  - `page_size`: 每页条数，默认为10
+- 功能: 支持按标题、内容、摘要、作者名搜索文章，默认只返回已发布的文章
+
+### Search Articles By Author
+- Endpoint: GET `/search/articles/author/{id}`
+- URL Parameters:
+  - `id`: 作者ID
+- Query Parameters:
+  - `query`: 搜索关键词 (必填)
+  - `page`: 页码，默认为1
+  - `page_size`: 每页条数，默认为10
+- 功能: 按作者ID筛选文章，同时支持按标题、内容、摘要搜索
+
+### 测试步骤
+1. 确保Elasticsearch服务已启动并配置正确（服务端配置文件中elasticsearch部分应指向正确的ES实例地址）
+2. 登录系统获取JWT令牌
+3. 使用搜索API执行查询，观察返回结果
+4. 测试不同的搜索词和参数组合，验证搜索结果的相关性和分页功能 
