@@ -8,5 +8,5 @@ import (
 func InitTables(db *gorm.DB) error {
 	return db.AutoMigrate(&User{}, &article.Article{}, &article.PublishArticle{},
 		&Interaction{}, &UserLikeBiz{}, &UserCollectionBiz{}, &Collection{}, &Payment{}, &Reward{}, &Comment{},
-		&FollowRelation{}, &FollowStatistics{})
+		&FollowRelation{}, &FollowStatistics{}, &FeedEvent{})
 }

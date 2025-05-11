@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/wire"
 	events "github.com/inannan423/leaforum/internal/events/article"
+	feedevents "github.com/inannan423/leaforum/internal/events/feed"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
@@ -51,6 +52,15 @@ var articleServiceSet = wire.NewSet(
 	web.NewArticleHandler,
 )
 
+var feedServiceSet = wire.NewSet(
+	dao.NewGORMFeedDAO,
+	cache.NewRedisFeedCache,
+	repository.NewFeedRepository,
+	feedevents.NewKafkaProducer,
+	service.NewFeedService,
+	web.NewFeedHandler,
+)
+
 // InitApp will generate a new gin.Engine instance.
 func InitApp() (*App, error) {
 	wire.Build(
@@ -62,6 +72,7 @@ func InitApp() (*App, error) {
 
 		events.NewKafkaInteractionBatchConsumer,
 		events.NewKafkaProducer,
+		feedevents.NewKafkaFeedConsumer,
 
 		provideDuration,
 
@@ -71,6 +82,7 @@ func InitApp() (*App, error) {
 		searchServiceSet,
 		userServiceSet,
 		articleServiceSet,
+		feedServiceSet,
 		ioc.InitRankingJob,
 		ioc.InitJobs,
 

@@ -76,6 +76,11 @@ func (s *BatchRankingService) topN(ctx context.Context) ([]domain.Article, error
 		if err != nil {
 			return nil, err
 		}
+
+		if len(articles) == 0 {
+			break // 如果没有文章，直接退出循环
+		}
+
 		ids := make([]int64, len(articles))
 		for i, article := range articles {
 			ids[i] = article.ID
@@ -121,14 +126,28 @@ func (s *BatchRankingService) topN(ctx context.Context) ([]domain.Article, error
 		}
 		offst += s.batchSize
 	}
-	res := make([]domain.Article, 0, s.n)
-	for i := s.n; i >= 0; i-- {
-		// Dequeue the top N articles
+
+	// 修复索引越界问题
+	size := topN.Len()
+	res := make([]domain.Article, 0, size)
+
+	// 循环出队并添加到结果中
+	for topN.Len() > 0 {
 		item, err := topN.Dequeue()
 		if err != nil {
 			break
 		}
-		res[i] = item.art
+		res = append(res, item.art)
 	}
+
+	// 如果需要保持从高分到低分的顺序，可以反转结果
+	// 因为优先队列是按照分数从低到高出队的
+	if len(res) > 1 {
+		// 反转结果数组，使得高分排在前面
+		for i, j := 0, len(res)-1; i < j; i, j = i+1, j-1 {
+			res[i], res[j] = res[j], res[i]
+		}
+	}
+
 	return res, nil
 }

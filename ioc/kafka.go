@@ -1,8 +1,11 @@
 package ioc
 
 import (
+	"context"
+
 	"github.com/IBM/sarama"
-	events "github.com/inannan423/leaforum/internal/events/article"
+	articleEvents "github.com/inannan423/leaforum/internal/events/article"
+	feedEvents "github.com/inannan423/leaforum/internal/events/feed"
 	"github.com/spf13/viper"
 )
 
@@ -32,6 +35,15 @@ func NewSyncProducer(client sarama.Client) sarama.SyncProducer {
 	return res
 }
 
-func NewConsumers(clients events.Consumer) []events.Consumer {
-	return []events.Consumer{clients}
+// Consumer 接口定义
+type Consumer interface {
+	Start(ctx context.Context) error
+}
+
+// NewConsumers 返回所有的消费者列表
+func NewConsumers(articleConsumer articleEvents.Consumer, feedConsumer feedEvents.Consumer) []Consumer {
+	return []Consumer{
+		articleConsumer,
+		feedConsumer,
+	}
 }

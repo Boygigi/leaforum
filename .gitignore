@@ -40,3 +40,5 @@ leaforum-linux-amd64
 config/dev.yaml
 config/prod.yaml
 config/test.yaml
+
+docs

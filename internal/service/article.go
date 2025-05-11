@@ -7,6 +7,7 @@ import (
 
 	"github.com/inannan423/leaforum/internal/domain"
 	events "github.com/inannan423/leaforum/internal/events/article"
+	feedevents "github.com/inannan423/leaforum/internal/events/feed"
 	"github.com/inannan423/leaforum/internal/repository"
 )
 
@@ -27,14 +28,21 @@ type ArticleServiceInterface interface {
 type ArticleService struct {
 	repo      repository.ArticleRepositoryInterface
 	producer  events.Producer
+	feedProd  feedevents.Producer // Feed 事件生产者
 	searchSvc SearchService
 }
 
 // NewArticleService creates a new ArticleService
-func NewArticleService(repo repository.ArticleRepositoryInterface, producer events.Producer, searchSvc SearchService) ArticleServiceInterface {
+func NewArticleService(
+	repo repository.ArticleRepositoryInterface,
+	producer events.Producer,
+	feedProd feedevents.Producer,
+	searchSvc SearchService,
+) ArticleServiceInterface {
 	return &ArticleService{
 		repo:      repo,
 		producer:  producer,
+		feedProd:  feedProd,
 		searchSvc: searchSvc,
 	}
 }
@@ -75,9 +83,12 @@ func (a *ArticleService) Save(ctx context.Context, article domain.Article) (int6
 func (a *ArticleService) Publish(ctx context.Context, article domain.Article) (int64, error) {
 	article.Status = domain.ArticleStatusPublished // Set the status to public
 	id, err := a.repo.Sync(ctx, article)
+	if err != nil {
+		return 0, err
+	}
 
 	// Index the article to Elasticsearch
-	if err == nil && a.searchSvc != nil {
+	if a.searchSvc != nil {
 		// Get the full article to ensure we have all fields
 		fullArticle, findErr := a.repo.FindById(ctx, id, article.Author.ID)
 		if findErr == nil {
@@ -85,7 +96,17 @@ func (a *ArticleService) Publish(ctx context.Context, article domain.Article) (i
 		}
 	}
 
-	return id, err
+	// 发送 Feed 事件
+	if a.feedProd != nil {
+		go func() {
+			feedErr := a.feedProd.ProduceArticlePublishedEvent(ctx, article.Author.ID, id, article.Title)
+			if feedErr != nil {
+				fmt.Println("Failed to send article published feed event:", feedErr)
+			}
+		}()
+	}
+
+	return id, nil
 }
 
 // Withdraw withdraws an article.

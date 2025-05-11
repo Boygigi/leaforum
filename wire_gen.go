@@ -9,6 +9,7 @@ package main
 import (
 	"github.com/google/wire"
 	article2 "github.com/inannan423/leaforum/internal/events/article"
+	"github.com/inannan423/leaforum/internal/events/feed"
 	"github.com/inannan423/leaforum/internal/repository"
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
@@ -55,7 +56,11 @@ func InitApp() (*App, error) {
 	saramaClient := ioc.InitKafka()
 	syncProducer := ioc.NewSyncProducer(saramaClient)
 	producer := article2.NewKafkaProducer(syncProducer)
-	articleServiceInterface := service.NewArticleService(articleRepositoryInterface, producer, serviceSearchService)
+	feedDAOInterface := dao.NewGORMFeedDAO(db)
+	feedCache := cache.NewRedisFeedCache(cmdable)
+	feedRepository := repository.NewFeedRepository(feedDAOInterface, feedCache)
+	feedProducer := feed.NewKafkaProducer(syncProducer, feedRepository)
+	articleServiceInterface := service.NewArticleService(articleRepositoryInterface, producer, feedProducer, serviceSearchService)
 	interactionDAOInterface := dao.NewGormInteractionDAO(db)
 	interactionCacheInterface := cache.NewRedisInteractionCache(cmdable)
 	interactionRepositoryInterface := repository.NewInteractionRepository(interactionDAOInterface, interactionCacheInterface)
@@ -68,12 +73,15 @@ func InitApp() (*App, error) {
 	followRelationDAO := dao.NewFollowRelationDAO(db)
 	followCache := cache.NewRedisFollowCache(cmdable)
 	followRepository := repository.NewFollowRepository(followRelationDAO, followCache)
-	followService := service.NewFollowService(followRepository)
+	followService := service.NewFollowService(followRepository, feedProducer)
 	followHandler := web.NewFollowHandler(followService)
 	searchHandler := web.NewSearchHandler(serviceSearchService)
-	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler, followHandler, searchHandler)
+	feedServiceInterface := service.NewFeedService(feedRepository, followRepository, articleServiceInterface, userRepositoryInterface, feedProducer)
+	feedHandler := web.NewFeedHandler(feedServiceInterface)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler, followHandler, searchHandler, feedHandler)
 	consumer := article2.NewKafkaInteractionBatchConsumer(saramaClient, interactionRepositoryInterface)
-	v2 := ioc.NewConsumers(consumer)
+	feedConsumer := feed.NewKafkaFeedConsumer(saramaClient, feedRepository, followRepository, articleRepositoryInterface, userRepositoryInterface)
+	v2 := ioc.NewConsumers(consumer, feedConsumer)
 	redisRankingCache := cache.NewRedisRankingCache(cmdable)
 	localRankingCache := cache.NewLocalRankingCache()
 	rankingRepositoryInterface := repository.NewCachedRankingRepository(redisRankingCache, localRankingCache)
@@ -103,6 +111,8 @@ var searchServiceSet = wire.NewSet(ioc.ElasticsearchSet, ioc.SearchInitializerSe
 var userServiceSet = wire.NewSet(dao.NewUserDAO, cache.NewUserCache, repository.NewUserRepository, service.NewUserService, web.NewUserHandler)
 
 var articleServiceSet = wire.NewSet(article.NewArticleDAO, cache.NewRedisArticleCache, repository.NewCachedArticleRepository, service.NewArticleService, web.NewArticleHandler)
+
+var feedServiceSet = wire.NewSet(dao.NewGORMFeedDAO, cache.NewRedisFeedCache, repository.NewFeedRepository, feed.NewKafkaProducer, service.NewFeedService, web.NewFeedHandler)
 
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {

@@ -15,7 +15,7 @@ import (
 )
 
 // InitGin initializes the Gin server with middleware and user routes.
-func InitGin(middleware []gin.HandlerFunc, handler *web.UserHandler, oauth2WechatHandler *web.OAuth2WechatHandler, articleHandler *web.ArticleHandler, commentHandler *web.CommentHandler, followHandler *web.FollowHandler, searchHandler *web.SearchHandler) *gin.Engine {
+func InitGin(middleware []gin.HandlerFunc, handler *web.UserHandler, oauth2WechatHandler *web.OAuth2WechatHandler, articleHandler *web.ArticleHandler, commentHandler *web.CommentHandler, followHandler *web.FollowHandler, searchHandler *web.SearchHandler, feedHandler *web.FeedHandler) *gin.Engine {
 	server := gin.Default()
 	server.Use(middleware...)
 	handler.RegisterUserRoutes(server)
@@ -24,6 +24,7 @@ func InitGin(middleware []gin.HandlerFunc, handler *web.UserHandler, oauth2Wecha
 	commentHandler.RegisterRoutes(server)
 	followHandler.RegisterRoutes(server)
 	searchHandler.RegisterRoutes(server)
+	feedHandler.RegisterRoutes(server)
 	return server
 }
 

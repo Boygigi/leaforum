@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/inannan423/leaforum/internal/domain"
+	"github.com/inannan423/leaforum/internal/events/feed"
 	"github.com/inannan423/leaforum/internal/repository"
 )
 
@@ -23,17 +25,34 @@ type FollowService interface {
 }
 
 type followService struct {
-	repo repository.FollowRepository
+	repo     repository.FollowRepository
+	feedProd feed.Producer // Feed 事件生产者
 }
 
-func NewFollowService(repo repository.FollowRepository) FollowService {
+func NewFollowService(repo repository.FollowRepository, feedProd feed.Producer) FollowService {
 	return &followService{
-		repo: repo,
+		repo:     repo,
+		feedProd: feedProd,
 	}
 }
 
 func (s *followService) Follow(ctx context.Context, follower, followee int64) error {
-	return s.repo.Follow(ctx, follower, followee)
+	err := s.repo.Follow(ctx, follower, followee)
+	if err != nil {
+		return err
+	}
+
+	// 发送 Feed 事件
+	if s.feedProd != nil {
+		go func() {
+			feedErr := s.feedProd.ProduceUserFollowedEvent(ctx, follower, followee)
+			if feedErr != nil {
+				fmt.Println("Failed to send user followed feed event:", feedErr)
+			}
+		}()
+	}
+
+	return nil
 }
 
 func (s *followService) CancelFollow(ctx context.Context, follower, followee int64) error {
