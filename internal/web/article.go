@@ -227,6 +227,7 @@ func (a *ArticleHandler) PubDetail(c *gin.Context) {
 			Title:      art.Title,
 			Abstract:   art.Abstract(),
 			Content:    art.Content,
+			ImageURLs:  art.ImageURLs,
 			AuthorID:   art.Author.ID,
 			AuthorName: art.Author.Name,
 			Status:     art.Status.ToUint8(),
@@ -408,20 +409,21 @@ type ListReq struct {
 
 // ArticleVO represents the view object for an article at the web layer
 type ArticleVO struct {
-	ID           int64  `json:"id"`
-	Title        string `json:"title"`
-	Abstract     string `json:"abstract"`
-	Content      string `json:"content"`
-	AuthorID     int64  `json:"author_id"`
-	AuthorName   string `json:"author_name"`
-	Status       uint8  `json:"status"`
-	CreatedAt    string `json:"created_at"`
-	UpdatedAt    string `json:"updated_at"`
-	ViewCount    int64  `json:"view_count"`
-	LikeCount    int64  `json:"like_count"`
-	CollectCount int64  `json:"collect_count"`
-	Collected    bool   `json:"collected"`
-	Liked        bool   `json:"liked"`
+	ID           int64    `json:"id"`
+	Title        string   `json:"title"`
+	Abstract     string   `json:"abstract"`
+	Content      string   `json:"content"`
+	ImageURLs    []string `json:"image_urls"`
+	AuthorID     int64    `json:"author_id"`
+	AuthorName   string   `json:"author_name"`
+	Status       uint8    `json:"status"`
+	CreatedAt    string   `json:"created_at"`
+	UpdatedAt    string   `json:"updated_at"`
+	ViewCount    int64    `json:"view_count"`
+	LikeCount    int64    `json:"like_count"`
+	CollectCount int64    `json:"collect_count"`
+	Collected    bool     `json:"collected"`
+	Liked        bool     `json:"liked"`
 }
 
 // List handles the article list request
@@ -466,16 +468,18 @@ func (a *ArticleHandler) List(c *gin.Context) {
 }
 
 type ArticleRequest struct {
-	ID      int64  `json:"id"`
-	Title   string `json:"title"`
-	Content string `json:"content"`
+	ID        int64    `json:"id"`
+	Title     string   `json:"title"`
+	Content   string   `json:"content"`
+	ImageURLs []string `json:"image_urls"`
 }
 
 func (a *ArticleRequest) toDomain(userID int64) domain.Article {
 	return domain.Article{
-		ID:      a.ID,
-		Title:   a.Title,
-		Content: a.Content,
+		ID:        a.ID,
+		Title:     a.Title,
+		Content:   a.Content,
+		ImageURLs: a.ImageURLs,
 		Author: domain.Author{
 			ID: userID,
 		},
@@ -485,14 +489,18 @@ func (a *ArticleRequest) toDomain(userID int64) domain.Article {
 // toArticleVO converts a domain.Article to an ArticleVO
 func toArticleVO(article domain.Article) ArticleVO {
 	return ArticleVO{
-		ID:         article.ID,
-		Title:      article.Title,
-		Content:    article.Content,
-		AuthorID:   article.Author.ID,
-		AuthorName: article.Author.Name,
-		Status:     article.Status.ToUint8(),
-		Abstract:   article.Abstract(),
-		CreatedAt:  article.CreatedAt.Format(time.DateTime),
-		UpdatedAt:  article.UpdatedAt.Format(time.DateTime),
+		ID:           article.ID,
+		Title:        article.Title,
+		Abstract:     article.Abstract(),
+		Content:      article.Content,
+		ImageURLs:    article.ImageURLs,
+		AuthorID:     article.Author.ID,
+		AuthorName:   article.Author.Name,
+		Status:       article.Status.ToUint8(),
+		CreatedAt:    article.CreatedAt.Format(time.DateTime),
+		UpdatedAt:    article.UpdatedAt.Format(time.DateTime),
+		ViewCount:    0,
+		LikeCount:    0,
+		CollectCount: 0,
 	}
 }

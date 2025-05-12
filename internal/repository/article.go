@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -37,6 +38,11 @@ func NewCachedArticleRepository(dao articleDao.ArticleDaoInterface, cache cache.
 
 // Create creates a new article in the repository
 func (c *CachedArticleRepository) Create(ctx context.Context, a domain.Article) (int64, error) {
+	// Convert image URLs to JSON string
+	imageURLsJSON, err := json.Marshal(a.ImageURLs)
+	if err != nil {
+		return 0, fmt.Errorf("failed to marshal image URLs: %w", err)
+	}
 
 	// Delete the first page cache when creating a new article
 	defer func() {
@@ -47,15 +53,21 @@ func (c *CachedArticleRepository) Create(ctx context.Context, a domain.Article) 
 	}()
 
 	return c.dao.Insert(ctx, articleDao.Article{
-		Title:    a.Title,
-		Content:  a.Content,
-		AuthorID: a.Author.ID,
-		Status:   a.Status.ToUint8(),
+		Title:     a.Title,
+		Content:   a.Content,
+		ImageURLs: string(imageURLsJSON),
+		AuthorID:  a.Author.ID,
+		Status:    a.Status.ToUint8(),
 	})
 }
 
 // Update updates an existing article in the repository
 func (c *CachedArticleRepository) Update(ctx context.Context, a domain.Article) error {
+	// Convert image URLs to JSON string
+	imageURLsJSON, err := json.Marshal(a.ImageURLs)
+	if err != nil {
+		return fmt.Errorf("failed to marshal image URLs: %w", err)
+	}
 
 	// Delete the first page cache when updating an article
 	defer func() {
@@ -66,16 +78,17 @@ func (c *CachedArticleRepository) Update(ctx context.Context, a domain.Article) 
 	}()
 
 	return c.dao.UpdateByID(ctx, articleDao.Article{
-		ID:      a.ID,
-		Title:   a.Title,
-		Content: a.Content,
-		Status:  a.Status.ToUint8(),
+		ID:        a.ID,
+		Title:     a.Title,
+		Content:   a.Content,
+		ImageURLs: string(imageURLsJSON),
+		Status:    a.Status.ToUint8(),
+		AuthorID:  a.Author.ID,
 	})
 }
 
 // Sync synchronizes the article between the production database and the online database
 func (c *CachedArticleRepository) Sync(ctx context.Context, a domain.Article) (int64, error) {
-
 	id, err := c.dao.Sync(ctx, c.toEntity(a))
 
 	if err == nil {
@@ -94,12 +107,19 @@ func (c *CachedArticleRepository) Sync(ctx context.Context, a domain.Article) (i
 
 // toEntity converts a domain.Article to an articleDao.Article
 func (c *CachedArticleRepository) toEntity(a domain.Article) articleDao.Article {
+	imageURLsJSON, err := json.Marshal(a.ImageURLs)
+	if err != nil {
+		// In case of error, default to empty array
+		imageURLsJSON = []byte("[]")
+	}
+
 	return articleDao.Article{
-		ID:       a.ID,
-		Title:    a.Title,
-		Content:  a.Content,
-		AuthorID: a.Author.ID,
-		Status:   a.Status.ToUint8(),
+		ID:        a.ID,
+		Title:     a.Title,
+		Content:   a.Content,
+		ImageURLs: string(imageURLsJSON),
+		AuthorID:  a.Author.ID,
+		Status:    a.Status.ToUint8(),
 	}
 }
 
@@ -160,7 +180,7 @@ func (c *CachedArticleRepository) preCache(ctx context.Context, articles []domai
 func (c *CachedArticleRepository) toDomainList(articles []articleDao.Article) []domain.Article {
 	var result []domain.Article
 	for _, a := range articles {
-		result = append(result, domain.Article{
+		article := domain.Article{
 			ID:        a.ID,
 			Title:     a.Title,
 			Content:   a.Content,
@@ -168,13 +188,23 @@ func (c *CachedArticleRepository) toDomainList(articles []articleDao.Article) []
 			Status:    domain.ArticleStatus(a.Status),
 			CreatedAt: time.UnixMilli(a.CreatedAt),
 			UpdatedAt: time.UnixMilli(a.UpdatedAt),
-		})
+		}
+
+		// Parse image URLs JSON
+		if a.ImageURLs != "" {
+			var imageURLs []string
+			if err := json.Unmarshal([]byte(a.ImageURLs), &imageURLs); err == nil {
+				article.ImageURLs = imageURLs
+			}
+		}
+
+		result = append(result, article)
 	}
 	return result
 }
 
 func (c *CachedArticleRepository) toDomain(a articleDao.Article) domain.Article {
-	return domain.Article{
+	article := domain.Article{
 		ID:        a.ID,
 		Title:     a.Title,
 		Content:   a.Content,
@@ -183,6 +213,16 @@ func (c *CachedArticleRepository) toDomain(a articleDao.Article) domain.Article 
 		CreatedAt: time.UnixMilli(a.CreatedAt),
 		UpdatedAt: time.UnixMilli(a.UpdatedAt),
 	}
+
+	// Parse image URLs JSON
+	if a.ImageURLs != "" {
+		var imageURLs []string
+		if err := json.Unmarshal([]byte(a.ImageURLs), &imageURLs); err == nil {
+			article.ImageURLs = imageURLs
+		}
+	}
+
+	return article
 }
 
 // FindById retrieves an article by its ID

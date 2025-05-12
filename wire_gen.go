@@ -78,7 +78,12 @@ func InitApp() (*App, error) {
 	searchHandler := web.NewSearchHandler(serviceSearchService)
 	feedServiceInterface := service.NewFeedService(feedRepository, followRepository, articleServiceInterface, userRepositoryInterface, feedProducer)
 	feedHandler := web.NewFeedHandler(feedServiceInterface)
-	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler, followHandler, searchHandler, feedHandler)
+	ossServiceInterface, err := service.NewOSSService()
+	if err != nil {
+		return nil, err
+	}
+	uploadHandler := web.NewUploadHandler(ossServiceInterface)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler, commentHandler, followHandler, searchHandler, feedHandler, uploadHandler)
 	consumer := article2.NewKafkaInteractionBatchConsumer(saramaClient, interactionRepositoryInterface)
 	feedConsumer := feed.NewKafkaFeedConsumer(saramaClient, feedRepository, followRepository, articleRepositoryInterface, userRepositoryInterface)
 	v2 := ioc.NewConsumers(consumer, feedConsumer)
@@ -115,6 +120,8 @@ var articleServiceSet = wire.NewSet(article.NewArticleDAO, cache.NewRedisArticle
 var feedServiceSet = wire.NewSet(dao.NewGORMFeedDAO, cache.NewRedisFeedCache, repository.NewFeedRepository, feed.NewKafkaProducer, service.NewFeedService, web.NewFeedHandler)
 
 var interactionServiceSet = wire.NewSet(dao.NewGormInteractionDAO, cache.NewRedisInteractionCache, repository.NewInteractionRepository, ProvideDependentInteractionService)
+
+var ossServiceSet = wire.NewSet(service.NewOSSService, web.NewUploadHandler)
 
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {

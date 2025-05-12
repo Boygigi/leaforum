@@ -6,6 +6,7 @@ type Article struct {
 	ID        int64
 	Title     string
 	Content   string
+	ImageURLs []string // List of image URLs
 	Author    Author
 	Status    ArticleStatus
 	CreatedAt time.Time

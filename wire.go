@@ -74,6 +74,11 @@ var interactionServiceSet = wire.NewSet(
 	ProvideDependentInteractionService,
 )
 
+var ossServiceSet = wire.NewSet(
+	service.NewOSSService,
+	web.NewUploadHandler,
+)
+
 // InitApp will generate a new gin.Engine instance.
 func InitApp() (*App, error) {
 	wire.Build(
@@ -96,6 +101,7 @@ func InitApp() (*App, error) {
 		userServiceSet,
 		articleServiceSet,
 		feedServiceSet,
+		ossServiceSet,
 		ioc.InitRankingJob,
 		ioc.InitJobs,
 

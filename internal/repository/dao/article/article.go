@@ -37,6 +37,7 @@ type Article struct {
 	ID        int64  `gorm:"primaryKey,autoIncrement"`
 	Title     string `gorm:"type:varchar(1024)"`
 	Content   string `gorm:"type:BLOB"`
+	ImageURLs string `gorm:"type:text"` // Storing URLs as JSON string
 	AuthorID  int64  `gorm:"index:aid_ctime"`
 	CreatedAt int64  `gorm:"index:aid_ctime"`
 	UpdatedAt int64
@@ -69,6 +70,7 @@ func (dao *ArticleGORMDAO) UpdateByID(ctx context.Context, article Article) erro
 	res := dao.db.WithContext(ctx).Model(&Article{}).Where("id = ? AND author_id = ?", article.ID, article.AuthorID).Updates(map[string]any{
 		"title":      article.Title,
 		"content":    article.Content,
+		"image_urls": article.ImageURLs,
 		"updated_at": article.UpdatedAt,
 		"status":     article.Status,
 	})
@@ -135,6 +137,7 @@ func (dao *ArticleGORMDAO) Upsert(ctx context.Context, article PublishArticle) e
 		DoUpdates: clause.Assignments(map[string]interface{}{
 			"title":      article.Title,
 			"content":    article.Content,
+			"image_urls": article.ImageURLs,
 			"updated_at": article.UpdatedAt,
 			"status":     article.Status,
 		}),
