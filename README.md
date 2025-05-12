@@ -2,6 +2,8 @@
 
 ![LEAFORUM](/public/poster.png)
 
+[中文](./README.zh-CN.md)
+
 Leaforum is a modern, high-performance forum system built with Go, featuring a scalable architecture designed for social interaction and content sharing.
 
 ## Features
