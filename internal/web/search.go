@@ -9,19 +9,19 @@ import (
 	"github.com/inannan423/leaforum/pkg/elasticsearch"
 )
 
-// SearchHandler 搜索处理器
+// SearchHandler handles search requests
 type SearchHandler struct {
 	svc service.SearchService
 }
 
-// NewSearchHandler 创建搜索处理器
+// NewSearchHandler creates a new SearchHandler
 func NewSearchHandler(svc service.SearchService) *SearchHandler {
 	return &SearchHandler{
 		svc: svc,
 	}
 }
 
-// RegisterRoutes 注册路由
+// RegisterRoutes registers search routes
 func (h *SearchHandler) RegisterRoutes(server *gin.Engine) {
 	group := server.Group("/search")
 	group.GET("/users", h.SearchUsers)
@@ -29,35 +29,25 @@ func (h *SearchHandler) RegisterRoutes(server *gin.Engine) {
 	group.GET("/articles/author/:id", h.SearchArticlesByAuthor)
 }
 
-// SearchUsers 搜索用户
-// @Summary Search users
-// @Description Search users by query
-// @Tags Search
-// @Accept json
-// @Produce json
-// @Param query query string true "Search query"
-// @Param page query int false "Page number (default 1)"
-// @Param page_size query int false "Page size (default 10)"
-// @Success 200 {object} Result
-// @Router /search/users [get]
+// SearchUsers searches users
 func (h *SearchHandler) SearchUsers(ctx *gin.Context) {
 	query := ctx.Query("query")
 	if query == "" {
 		ctx.JSON(http.StatusBadRequest, Result{
 			Code: 400,
-			Msg:  "Search query is required",
+			Msg:  "search query is required",
 		})
 		return
 	}
 
-	// 解析分页参数
+	// Parse pagination parameters
 	page, pageSize := h.parsePagination(ctx)
 
 	users, total, err := h.svc.SearchUsers(ctx, query, page, pageSize)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, Result{
 			Code: 500,
-			Msg:  "Failed to search users: " + err.Error(),
+			Msg:  "failed to search users: " + err.Error(),
 		})
 		return
 	}
@@ -71,35 +61,25 @@ func (h *SearchHandler) SearchUsers(ctx *gin.Context) {
 	})
 }
 
-// SearchArticles 搜索文章
-// @Summary Search articles
-// @Description Search articles by query
-// @Tags Search
-// @Accept json
-// @Produce json
-// @Param query query string true "Search query"
-// @Param page query int false "Page number (default 1)"
-// @Param page_size query int false "Page size (default 10)"
-// @Success 200 {object} Result
-// @Router /search/articles [get]
+// SearchArticles searches articles
 func (h *SearchHandler) SearchArticles(ctx *gin.Context) {
 	query := ctx.Query("query")
 	if query == "" {
 		ctx.JSON(http.StatusBadRequest, Result{
 			Code: 400,
-			Msg:  "Search query is required",
+			Msg:  "search query is required",
 		})
 		return
 	}
 
-	// 解析分页参数
+	// Parse pagination parameters
 	page, pageSize := h.parsePagination(ctx)
 
 	articles, total, err := h.svc.SearchArticles(ctx, query, page, pageSize)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, Result{
 			Code: 500,
-			Msg:  "Failed to search articles: " + err.Error(),
+			Msg:  "failed to search articles: " + err.Error(),
 		})
 		return
 	}
@@ -113,25 +93,14 @@ func (h *SearchHandler) SearchArticles(ctx *gin.Context) {
 	})
 }
 
-// SearchArticlesByAuthor 按作者搜索文章
-// @Summary Search articles by author
-// @Description Search articles by query and author ID
-// @Tags Search
-// @Accept json
-// @Produce json
-// @Param id path int true "Author ID"
-// @Param query query string true "Search query"
-// @Param page query int false "Page number (default 1)"
-// @Param page_size query int false "Page size (default 10)"
-// @Success 200 {object} Result
-// @Router /search/articles/author/{id} [get]
+// SearchArticlesByAuthor searches articles by author
 func (h *SearchHandler) SearchArticlesByAuthor(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	authorID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, Result{
 			Code: 400,
-			Msg:  "Invalid author ID",
+			Msg:  "invalid author ID",
 		})
 		return
 	}
@@ -140,19 +109,19 @@ func (h *SearchHandler) SearchArticlesByAuthor(ctx *gin.Context) {
 	if query == "" {
 		ctx.JSON(http.StatusBadRequest, Result{
 			Code: 400,
-			Msg:  "Search query is required",
+			Msg:  "search query is required",
 		})
 		return
 	}
 
-	// 解析分页参数
+	// Parse pagination parameters
 	page, pageSize := h.parsePagination(ctx)
 
 	articles, total, err := h.svc.SearchArticlesByAuthor(ctx, query, authorID, page, pageSize)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, Result{
 			Code: 500,
-			Msg:  "Failed to search articles: " + err.Error(),
+			Msg:  "failed to search articles: " + err.Error(),
 		})
 		return
 	}
@@ -166,7 +135,7 @@ func (h *SearchHandler) SearchArticlesByAuthor(ctx *gin.Context) {
 	})
 }
 
-// parsePagination 解析分页参数
+// parsePagination parses pagination parameters
 func (h *SearchHandler) parsePagination(ctx *gin.Context) (int, int) {
 	pageStr := ctx.DefaultQuery("page", "1")
 	pageSizeStr := ctx.DefaultQuery("page_size", "10")
@@ -178,13 +147,13 @@ func (h *SearchHandler) parsePagination(ctx *gin.Context) (int, int) {
 
 	pageSize, err := strconv.Atoi(pageSizeStr)
 	if err != nil || pageSize < 1 || pageSize > 100 {
-		pageSize = 10
+		pageSize = 10 // Default page size
 	}
 
 	return page, pageSize
 }
 
-// ArticleSearchVO 文章搜索结果VO
+// ArticleSearchVO is the view object for article search results
 type ArticleSearchVO struct {
 	ID         int64               `json:"id"`
 	Title      string              `json:"title"`
@@ -196,13 +165,13 @@ type ArticleSearchVO struct {
 	Highlights map[string][]string `json:"highlights"`
 }
 
-// AuthorVO 作者VO
+// AuthorVO is the view object for author
 type AuthorVO struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
 
-// convertArticleResults 转换文章搜索结果
+// convertArticleResults converts article search results to VOs
 func (h *SearchHandler) convertArticleResults(articles []elasticsearch.ArticleSearchResult) []ArticleSearchVO {
 	result := make([]ArticleSearchVO, 0, len(articles))
 

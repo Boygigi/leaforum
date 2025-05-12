@@ -1,17 +1,17 @@
 package config
 
-// ElasticSearchConfig ES 配置
+// ElasticSearchConfig ES configuration
 type ElasticSearchConfig struct {
-	// Addresses ES 节点地址
+	// Addresses ES node addresses
 	Addresses []string `json:"addresses"`
-	// Username ES 用户名
+	// Username ES username
 	Username string `json:"username"`
-	// Password ES 密码
+	// Password ES password
 	Password string `json:"password"`
-	// MaxRetries 最大重试次数
+	// MaxRetries maximum number of retries
 	MaxRetries int `json:"max_retries"`
-	// RequestTimeout 请求超时时间，单位：秒
+	// RequestTimeout request timeout in seconds
 	RequestTimeout int `json:"request_timeout"`
-	// IndexPrefix 索引前缀，不同环境可以使用不同前缀
+	// IndexPrefix index prefix, different environments can use different prefixes
 	IndexPrefix string `json:"index_prefix"`
 }

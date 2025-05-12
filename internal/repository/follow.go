@@ -12,21 +12,21 @@ import (
 )
 
 var (
-	ErrFollowSelf = errors.New("不能关注自己")
+	ErrFollowSelf = errors.New("cannot follow oneself")
 )
 
 type FollowRepository interface {
-	// Follow 关注用户
+	// Follow follows a user
 	Follow(ctx context.Context, follower, followee int64) error
-	// CancelFollow 取消关注
+	// CancelFollow unfollows a user
 	CancelFollow(ctx context.Context, follower, followee int64) error
-	// IsFollowing 检查是否关注
+	// IsFollowing checks if a user is following another user
 	IsFollowing(ctx context.Context, follower, followee int64) (bool, error)
-	// GetFolloweeList 获取关注列表
+	// GetFolloweeList gets the list of users someone is following
 	GetFolloweeList(ctx context.Context, follower, offset, limit int64) ([]domain.FollowRelation, error)
-	// GetFollowerList 获取粉丝列表
+	// GetFollowerList gets the list of someone's followers
 	GetFollowerList(ctx context.Context, followee, offset, limit int64) ([]domain.FollowRelation, error)
-	// GetStatistics 获取统计数据
+	// GetStatistics gets follow statistics
 	GetStatistics(ctx context.Context, uid int64) (domain.FollowStatistics, error)
 }
 
@@ -47,25 +47,25 @@ func (r *CachedFollowRepository) Follow(ctx context.Context, follower, followee 
 		return ErrFollowSelf
 	}
 
-	// 先查询是否已经关注
+	// First, check if already following
 	rel, err := r.dao.FindFollowRelation(ctx, follower, followee)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 
-	// 更新或创建关注关系
+	// Update or create follow relationship
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		// 创建新关注
+		// Create new follow
 		err = r.dao.CreateFollowRelation(ctx, dao.FollowRelation{
 			Follower: follower,
 			Followee: followee,
 			Status:   dao.FollowRelationStatusActive,
 		})
 	} else if rel.Status == dao.FollowRelationStatusInactive {
-		// 重新激活已取消的关注
+		// Reactivate a previously canceled follow
 		err = r.dao.UpdateStatus(ctx, followee, follower, dao.FollowRelationStatusActive)
 	} else {
-		// 已经是关注状态
+		// Already in following state
 		return nil
 	}
 
@@ -73,14 +73,14 @@ func (r *CachedFollowRepository) Follow(ctx context.Context, follower, followee 
 		return err
 	}
 
-	// 更新缓存
+	// Update cache
 	err = r.cache.AddFollow(ctx, follower, followee)
 	if err != nil {
-		// 缓存更新失败，但不影响主流程
-		// TODO: 记录日志
+		// Cache update failed, but does not affect the main process
+		// TODO: Log error
 	}
 
-	// 更新统计数据
+	// Update statistics
 	r.updateStatistics(ctx, follower)
 	r.updateStatistics(ctx, followee)
 
@@ -88,31 +88,31 @@ func (r *CachedFollowRepository) Follow(ctx context.Context, follower, followee 
 }
 
 func (r *CachedFollowRepository) CancelFollow(ctx context.Context, follower, followee int64) error {
-	// 先查询是否已经关注
+	// First, check if already following
 	rel, err := r.dao.FindFollowRelation(ctx, follower, followee)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			// 没有关注记录，直接返回成功
+			// No follow record, return success directly
 			return nil
 		}
 		return err
 	}
 
 	if rel.Status == dao.FollowRelationStatusActive {
-		// 更新状态为未激活
+		// Update status to inactive
 		err = r.dao.UpdateStatus(ctx, followee, follower, dao.FollowRelationStatusInactive)
 		if err != nil {
 			return err
 		}
 
-		// 更新缓存
+		// Update cache
 		err = r.cache.RemoveFollow(ctx, follower, followee)
 		if err != nil {
-			// 缓存更新失败，但不影响主流程
-			// TODO: 记录日志
+			// Cache update failed, but does not affect the main process
+			// TODO: Log error
 		}
 
-		// 更新统计数据
+		// Update statistics
 		r.updateStatistics(ctx, follower)
 		r.updateStatistics(ctx, followee)
 	}
@@ -121,17 +121,17 @@ func (r *CachedFollowRepository) CancelFollow(ctx context.Context, follower, fol
 }
 
 func (r *CachedFollowRepository) IsFollowing(ctx context.Context, follower, followee int64) (bool, error) {
-	// 先查缓存
+	// Check cache first
 	isFollowing, err := r.cache.IsFollowing(ctx, follower, followee)
 	if err == nil {
 		return isFollowing, nil
 	}
 	if err != redis.Nil {
-		// 记录缓存错误但继续处理
-		// TODO: 记录日志
+		// Log cache error but continue processing
+		// TODO: Log error
 	}
 
-	// 查数据库
+	// Check database
 	rel, err := r.dao.FindFollowRelation(ctx, follower, followee)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -144,13 +144,13 @@ func (r *CachedFollowRepository) IsFollowing(ctx context.Context, follower, foll
 }
 
 func (r *CachedFollowRepository) GetFolloweeList(ctx context.Context, follower, offset, limit int64) ([]domain.FollowRelation, error) {
-	// 直接查数据库
+	// Query database directly
 	daos, err := r.dao.FindFolloweeList(ctx, follower, offset, limit)
 	if err != nil {
 		return nil, err
 	}
 
-	// 转换为domain模型
+	// Convert to domain model
 	res := make([]domain.FollowRelation, 0, len(daos))
 	for _, item := range daos {
 		res = append(res, domain.FollowRelation{
@@ -163,13 +163,13 @@ func (r *CachedFollowRepository) GetFolloweeList(ctx context.Context, follower, 
 }
 
 func (r *CachedFollowRepository) GetFollowerList(ctx context.Context, followee, offset, limit int64) ([]domain.FollowRelation, error) {
-	// 直接查数据库
+	// Query database directly
 	daos, err := r.dao.FindFollowerList(ctx, followee, offset, limit)
 	if err != nil {
 		return nil, err
 	}
 
-	// 转换为domain模型
+	// Convert to domain model
 	res := make([]domain.FollowRelation, 0, len(daos))
 	for _, item := range daos {
 		res = append(res, domain.FollowRelation{
@@ -182,65 +182,65 @@ func (r *CachedFollowRepository) GetFollowerList(ctx context.Context, followee, 
 }
 
 func (r *CachedFollowRepository) GetStatistics(ctx context.Context, uid int64) (domain.FollowStatistics, error) {
-	// 先查缓存
+	// Check cache first
 	stats, err := r.cache.GetStatistics(ctx, uid)
 	if err == nil {
 		return stats, nil
 	}
 	if err != redis.Nil {
-		// 记录缓存错误但继续处理
-		// TODO: 记录日志
+		// Log cache error but continue processing
+		// TODO: Log error
 	}
 
-	// 查数据库
+	// Check database
 	dbStats, err := r.dao.FindStatistics(ctx, uid)
 	if err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return domain.FollowStatistics{}, err
 		}
-		// 如果统计记录不存在，则重新计算
+		// If statistics record does not exist, recalculate
 		return r.updateStatistics(ctx, uid)
 	}
 
-	// 转换为domain模型
+	// Convert to domain model
 	res := domain.FollowStatistics{
 		Followers: dbStats.Followers,
 		Followees: dbStats.Followees,
 	}
 
-	// 更新缓存
+	// Update cache
 	r.cache.SetStatistics(ctx, uid, res)
 
 	return res, nil
 }
 
-// updateStatistics 更新用户的关注统计信息
+// updateStatistics updates the user's follow statistics
 func (r *CachedFollowRepository) updateStatistics(ctx context.Context, uid int64) (domain.FollowStatistics, error) {
-	// 计算粉丝数
+	// Calculate number of followers
 	followers, err := r.dao.CountFollowers(ctx, uid)
 	if err != nil {
 		return domain.FollowStatistics{}, err
 	}
 
-	// 计算关注数
+	// Calculate number of followees
 	followees, err := r.dao.CountFollowees(ctx, uid)
 	if err != nil {
 		return domain.FollowStatistics{}, err
 	}
 
-	// 更新数据库
+	// Update database
 	err = r.dao.UpsertStatistics(ctx, uid, followers, followees)
 	if err != nil {
 		return domain.FollowStatistics{}, err
 	}
 
-	// 创建统计结果
+	// Create statistics result
 	stats := domain.FollowStatistics{
 		Followers: followers,
 		Followees: followees,
 	}
 
-	// 更新缓存
+	// Update cache
 	r.cache.SetStatistics(ctx, uid, stats)
 
 	return stats, nil

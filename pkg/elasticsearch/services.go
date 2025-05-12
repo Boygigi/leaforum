@@ -13,13 +13,13 @@ import (
 	"github.com/inannan423/leaforum/config"
 )
 
-// BaseIndexService 基础索引服务实现
+// BaseIndexService basic index service implementation
 type BaseIndexService struct {
 	client      *elasticsearch.Client
 	indexPrefix string
 }
 
-// NewBaseIndexService 创建索引服务
+// NewBaseIndexService creates an index service
 func NewBaseIndexService(client *elasticsearch.Client, cfg *config.ElasticSearchConfig) IndexService {
 	return &BaseIndexService{
 		client:      client,
@@ -27,18 +27,18 @@ func NewBaseIndexService(client *elasticsearch.Client, cfg *config.ElasticSearch
 	}
 }
 
-// Index 索引单个文档
+// Index indexes a single document
 func (s *BaseIndexService) Index(ctx context.Context, doc Indexable) error {
 	indexName := s.getFullIndexName(doc.GetIndexName())
 
-	// 检查索引是否存在，不存在则创建
+	// Check if the index exists, create it if it doesn't
 	exists, err := s.IndexExists(ctx, indexName)
 	if err != nil {
 		return err
 	}
 
 	if !exists {
-		// 根据文档类型创建不同的映射
+		// Create different mappings based on document type
 		var mapping map[string]interface{}
 		if doc.GetIndexName() == UserIndexName {
 			mapping = UserIndexMapping
@@ -83,7 +83,7 @@ func (s *BaseIndexService) Index(ctx context.Context, doc Indexable) error {
 	return nil
 }
 
-// BulkIndex 批量索引文档
+// BulkIndex bulk indexes documents
 func (s *BaseIndexService) BulkIndex(ctx context.Context, docs []Indexable) error {
 	if len(docs) == 0 {
 		return nil
@@ -91,14 +91,14 @@ func (s *BaseIndexService) BulkIndex(ctx context.Context, docs []Indexable) erro
 
 	var buf bytes.Buffer
 
-	// 按照索引分组
+	// Group by index
 	indexGroups := make(map[string][]Indexable)
 	for _, doc := range docs {
 		indexName := doc.GetIndexName()
 		indexGroups[indexName] = append(indexGroups[indexName], doc)
 	}
 
-	// 确保所有索引存在
+	// Ensure all indexes exist
 	for indexName := range indexGroups {
 		fullIndexName := s.getFullIndexName(indexName)
 		exists, err := s.IndexExists(ctx, fullIndexName)
@@ -114,7 +114,7 @@ func (s *BaseIndexService) BulkIndex(ctx context.Context, docs []Indexable) erro
 		}
 	}
 
-	// 构建批量请求
+	// Build bulk request
 	for _, doc := range docs {
 		meta := []byte(fmt.Sprintf(`{ "index" : { "_index" : "%s", "_id" : "%s" } }%s`,
 			s.getFullIndexName(doc.GetIndexName()),
@@ -150,30 +150,35 @@ func (s *BaseIndexService) BulkIndex(ctx context.Context, docs []Indexable) erro
 		return err
 	}
 
-	// 检查是否有错误的项
-	if response["errors"].(bool) {
+	// Check for errors in items
+	if errorsFlag, ok := response["errors"].(bool); ok && errorsFlag {
 		var errorDetails strings.Builder
-		errorDetails.WriteString("Error: ")
+		errorDetails.WriteString("error: ")
 
-		// 提取具体的错误详情
+		// Extract specific error details
 		if items, ok := response["items"].([]interface{}); ok {
 			for i, item := range items {
-				itemMap := item.(map[string]interface{})
+				itemMap, ok := item.(map[string]interface{})
+				if !ok {
+					continue
+				}
 
-				// 批量操作中每个操作类型（index、create、update、delete）
+				// Each operation type in bulk (index, create, update, delete)
 				for opType, value := range itemMap {
-					valueMap := value.(map[string]interface{})
-
-					// 检查该操作是否有错误
-					if error, hasError := valueMap["error"]; hasError {
+					valueMap, ok := value.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					// Check if this operation has an error
+					if errorVal, hasError := valueMap["error"]; hasError {
 						docID := valueMap["_id"]
 						index := valueMap["_index"]
 
-						// 提取详细错误信息
-						errorInfo, _ := json.Marshal(error)
+						// Extract detailed error information
+						errorInfo, _ := json.Marshal(errorVal)
 
 						errorDetails.WriteString(fmt.Sprintf(
-							"Document #%d: [%s] %s in %s operation failed: %s\n",
+							"document #%d: [%s] %s in %s operation failed: %s\n",
 							i, index, docID, opType, string(errorInfo),
 						))
 					}
@@ -187,7 +192,7 @@ func (s *BaseIndexService) BulkIndex(ctx context.Context, docs []Indexable) erro
 	return nil
 }
 
-// Delete 删除文档
+// Delete deletes a document
 func (s *BaseIndexService) Delete(ctx context.Context, indexName, id string) error {
 	fullIndexName := s.getFullIndexName(indexName)
 
@@ -210,7 +215,7 @@ func (s *BaseIndexService) Delete(ctx context.Context, indexName, id string) err
 	return nil
 }
 
-// CreateIndex 创建索引
+// CreateIndex creates an index
 func (s *BaseIndexService) CreateIndex(ctx context.Context, indexName string, mapping map[string]interface{}) error {
 	fullIndexName := s.getFullIndexName(indexName)
 
@@ -239,7 +244,7 @@ func (s *BaseIndexService) CreateIndex(ctx context.Context, indexName string, ma
 		if err := json.NewDecoder(res.Body).Decode(&e); err != nil {
 			return err
 		}
-		// 索引已存在不认为是错误
+		// Index already exists is not considered an error
 		if strings.Contains(res.Status(), "resource_already_exists_exception") {
 			return nil
 		}
@@ -249,7 +254,7 @@ func (s *BaseIndexService) CreateIndex(ctx context.Context, indexName string, ma
 	return nil
 }
 
-// IndexExists 检查索引是否存在
+// IndexExists checks if an index exists
 func (s *BaseIndexService) IndexExists(ctx context.Context, indexName string) (bool, error) {
 	fullIndexName := s.getFullIndexName(indexName)
 
@@ -266,7 +271,7 @@ func (s *BaseIndexService) IndexExists(ctx context.Context, indexName string) (b
 	return res.StatusCode == 200, nil
 }
 
-// getFullIndexName 获取完整索引名称，添加前缀
+// getFullIndexName gets the full index name, adding a prefix
 func (s *BaseIndexService) getFullIndexName(indexName string) string {
 	if s.indexPrefix == "" {
 		return indexName
@@ -274,13 +279,13 @@ func (s *BaseIndexService) getFullIndexName(indexName string) string {
 	return fmt.Sprintf("%s_%s", s.indexPrefix, indexName)
 }
 
-// BaseSearchService 基础搜索服务实现
+// BaseSearchService basic search service implementation
 type BaseSearchService struct {
 	client      *elasticsearch.Client
 	indexPrefix string
 }
 
-// NewBaseSearchService 创建搜索服务
+// NewBaseSearchService creates a search service
 func NewBaseSearchService(client *elasticsearch.Client, cfg *config.ElasticSearchConfig) SearchService {
 	return &BaseSearchService{
 		client:      client,
@@ -288,11 +293,11 @@ func NewBaseSearchService(client *elasticsearch.Client, cfg *config.ElasticSearc
 	}
 }
 
-// Search 执行搜索
+// Search executes a search
 func (s *BaseSearchService) Search(ctx context.Context, searchable Searchable, query string, from, size int) (map[string]interface{}, error) {
 	indexName := s.getFullIndexName(searchable.GetIndexName())
 
-	// 构建搜索请求
+	// Build search request
 	searchBody := searchable.BuildSearchRequest(query, from, size)
 
 	body, err := json.Marshal(searchBody)
@@ -326,7 +331,7 @@ func (s *BaseSearchService) Search(ctx context.Context, searchable Searchable, q
 	return result, nil
 }
 
-// MultiSearch 多索引搜索
+// MultiSearch multi-index search
 func (s *BaseSearchService) MultiSearch(ctx context.Context, searchables []Searchable, query string, from, size int) (map[string]interface{}, error) {
 	if len(searchables) == 0 {
 		return map[string]interface{}{
@@ -339,17 +344,17 @@ func (s *BaseSearchService) MultiSearch(ctx context.Context, searchables []Searc
 		}, nil
 	}
 
-	// 构建多搜索请求
+	// Build multi-search request
 	var buf bytes.Buffer
 
 	for _, searchable := range searchables {
 		indexName := s.getFullIndexName(searchable.GetIndexName())
 
-		// 添加元数据
+		// Add metadata
 		meta := []byte(fmt.Sprintf(`{"index": "%s"}%s`, indexName, "\n"))
 		buf.Write(meta)
 
-		// 添加搜索请求
+		// Add search request
 		body := searchable.BuildSearchRequest(query, from, size)
 		bodyBytes, err := json.Marshal(body)
 		if err != nil {
@@ -359,7 +364,7 @@ func (s *BaseSearchService) MultiSearch(ctx context.Context, searchables []Searc
 		buf.Write(bodyBytes)
 	}
 
-	// 执行多搜索请求
+	// Execute multi-search request
 	res, err := s.client.Msearch(
 		bytes.NewReader(buf.Bytes()),
 		s.client.Msearch.WithContext(ctx),
@@ -385,7 +390,7 @@ func (s *BaseSearchService) MultiSearch(ctx context.Context, searchables []Searc
 	return result, nil
 }
 
-// getFullIndexName 获取完整索引名称，添加前缀
+// getFullIndexName gets the full index name, adding a prefix
 func (s *BaseSearchService) getFullIndexName(indexName string) string {
 	if s.indexPrefix == "" {
 		return indexName

@@ -28,7 +28,7 @@ func (h *FollowHandler) RegisterRoutes(server *gin.Engine) {
 	g.GET("/statistics", h.GetFollowStatistics)
 }
 
-// Follow 关注用户
+// Follow follow a user
 func (h *FollowHandler) Follow(ctx *gin.Context) {
 	type FollowReq struct {
 		Followee int64 `json:"followee"`
@@ -43,7 +43,6 @@ func (h *FollowHandler) Follow(ctx *gin.Context) {
 		return
 	}
 
-	// 获取当前用户ID
 	uid := ctx.GetInt64("userID")
 	if uid <= 0 {
 		ctx.JSON(http.StatusUnauthorized, Result{
@@ -67,7 +66,7 @@ func (h *FollowHandler) Follow(ctx *gin.Context) {
 	})
 }
 
-// CancelFollow 取消关注
+// CancelFollow cancel follow
 func (h *FollowHandler) CancelFollow(ctx *gin.Context) {
 	type CancelFollowReq struct {
 		Followee int64 `json:"followee"`
@@ -82,7 +81,6 @@ func (h *FollowHandler) CancelFollow(ctx *gin.Context) {
 		return
 	}
 
-	// 获取当前用户ID
 	uid := ctx.GetInt64("userID")
 	if uid <= 0 {
 		ctx.JSON(http.StatusUnauthorized, Result{
@@ -106,7 +104,7 @@ func (h *FollowHandler) CancelFollow(ctx *gin.Context) {
 	})
 }
 
-// GetFollowRelation 获取关注关系
+// GetFollowRelation retrieves the follow relationship between two users
 func (h *FollowHandler) GetFollowRelation(ctx *gin.Context) {
 	followeeStr := ctx.Query("followee")
 	followee, err := strconv.ParseInt(followeeStr, 10, 64)
@@ -118,7 +116,6 @@ func (h *FollowHandler) GetFollowRelation(ctx *gin.Context) {
 		return
 	}
 
-	// 获取当前用户ID
 	uid := ctx.GetInt64("userID")
 	if uid <= 0 {
 		ctx.JSON(http.StatusUnauthorized, Result{
@@ -144,12 +141,10 @@ func (h *FollowHandler) GetFollowRelation(ctx *gin.Context) {
 	})
 }
 
-// GetFolloweeList 获取关注列表
+// GetFolloweeList retrieve followee list
 func (h *FollowHandler) GetFolloweeList(ctx *gin.Context) {
-	// 解析分页参数
 	offset, limit := extractPaginationParams(ctx)
 
-	// 获取用户ID，可以是当前用户也可以是查询的目标用户
 	userIdStr := ctx.Query("user_id")
 	var userId int64
 	var err error
@@ -173,7 +168,6 @@ func (h *FollowHandler) GetFolloweeList(ctx *gin.Context) {
 		}
 	}
 
-	// 获取关注列表
 	followees, err := h.svc.GetFolloweeList(ctx, userId, offset, limit)
 	if err != nil {
 		ctx.JSON(http.StatusOK, Result{
@@ -183,18 +177,15 @@ func (h *FollowHandler) GetFolloweeList(ctx *gin.Context) {
 		return
 	}
 
-	// 返回结果
 	ctx.JSON(http.StatusOK, Result{
 		Data: followees,
 	})
 }
 
-// GetFollowerList 获取粉丝列表
+// GetFollowerList retrieve follower list
 func (h *FollowHandler) GetFollowerList(ctx *gin.Context) {
-	// 解析分页参数
 	offset, limit := extractPaginationParams(ctx)
 
-	// 获取用户ID，可以是当前用户也可以是查询的目标用户
 	userIdStr := ctx.Query("user_id")
 	var userId int64
 	var err error
@@ -218,7 +209,6 @@ func (h *FollowHandler) GetFollowerList(ctx *gin.Context) {
 		}
 	}
 
-	// 获取粉丝列表
 	followers, err := h.svc.GetFollowerList(ctx, userId, offset, limit)
 	if err != nil {
 		ctx.JSON(http.StatusOK, Result{
@@ -228,15 +218,13 @@ func (h *FollowHandler) GetFollowerList(ctx *gin.Context) {
 		return
 	}
 
-	// 返回结果
 	ctx.JSON(http.StatusOK, Result{
 		Data: followers,
 	})
 }
 
-// GetFollowStatistics 获取关注统计数据
+// GetFollowStatistics retrieve follow statistics
 func (h *FollowHandler) GetFollowStatistics(ctx *gin.Context) {
-	// 获取用户ID，可以是当前用户也可以是查询的目标用户
 	userIdStr := ctx.Query("user_id")
 	var userId int64
 	var err error
@@ -260,7 +248,6 @@ func (h *FollowHandler) GetFollowStatistics(ctx *gin.Context) {
 		}
 	}
 
-	// 获取统计数据
 	statistics, err := h.svc.GetFollowStatistics(ctx, userId)
 	if err != nil {
 		ctx.JSON(http.StatusOK, Result{
@@ -270,13 +257,11 @@ func (h *FollowHandler) GetFollowStatistics(ctx *gin.Context) {
 		return
 	}
 
-	// 返回结果
 	ctx.JSON(http.StatusOK, Result{
 		Data: statistics,
 	})
 }
 
-// 辅助函数：提取分页参数
 func extractPaginationParams(ctx *gin.Context) (int64, int64) {
 	pageStr := ctx.Query("page")
 	pageSizeStr := ctx.Query("page_size")

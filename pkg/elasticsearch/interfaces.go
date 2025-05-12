@@ -4,72 +4,72 @@ import (
 	"context"
 )
 
-// Indexable 可索引的对象接口
+// Indexable interface for objects that can be indexed
 type Indexable interface {
-	// GetID 获取唯一标识符
+	// GetID returns the unique identifier
 	GetID() string
-	// GetIndexName 获取索引名称
+	// GetIndexName returns the index name
 	GetIndexName() string
-	// ToIndexDoc 转换为索引文档
+	// ToIndexDoc converts to an indexable document
 	ToIndexDoc() map[string]interface{}
 }
 
-// Searchable 可搜索接口
+// Searchable interface for objects that can be searched
 type Searchable interface {
-	// BuildSearchRequest 构建搜索请求
+	// BuildSearchRequest constructs a search request
 	BuildSearchRequest(query string, from, size int) map[string]interface{}
-	// GetIndexName 获取索引名称
+	// GetIndexName returns the index name
 	GetIndexName() string
 }
 
-// IndexService 索引服务接口
+// IndexService interface for indexing operations
 type IndexService interface {
-	// Index 索引单个文档
+	// Index indexes a single document
 	Index(ctx context.Context, doc Indexable) error
-	// BulkIndex 批量索引文档
+	// BulkIndex indexes multiple documents in batch
 	BulkIndex(ctx context.Context, docs []Indexable) error
-	// Delete 删除文档
+	// Delete removes a document from the index
 	Delete(ctx context.Context, indexName, id string) error
-	// CreateIndex 创建索引
+	// CreateIndex creates a new index with the specified mapping
 	CreateIndex(ctx context.Context, indexName string, mapping map[string]interface{}) error
-	// IndexExists 检查索引是否存在
+	// IndexExists checks if an index exists
 	IndexExists(ctx context.Context, indexName string) (bool, error)
 }
 
-// SearchService 搜索服务接口
+// SearchService interface for search operations
 type SearchService interface {
-	// Search 执行搜索
+	// Search performs a search query
 	Search(ctx context.Context, searchable Searchable, query string, from, size int) (map[string]interface{}, error)
-	// MultiSearch 多索引搜索
+	// MultiSearch performs searches across multiple indices
 	MultiSearch(ctx context.Context, searchables []Searchable, query string, from, size int) (map[string]interface{}, error)
 }
 
-// SearchQuery 搜索查询参数
+// SearchQuery parameters for search operations
 type SearchQuery struct {
-	// Query 查询关键字
+	// Query keyword for searching
 	Query string
-	// Filters 过滤条件
+	// Filters additional filtering conditions
 	Filters map[string]interface{}
-	// From 起始位置
+	// From starting position for pagination
 	From int
-	// Size 返回条数
+	// Size number of results to return
 	Size int
-	// Sort 排序字段
+	// Sort fields for ordering results
 	Sort []SortField
 }
 
-// SortField 排序字段
+// SortField defines a field to sort by
 type SortField struct {
-	// Field 字段名
+	// Field name to sort on
 	Field string
-	// Order 排序方向 asc/desc
+	// Order direction: asc/desc
 	Order string
 }
 
-// SearchResult 搜索结果接口
+// SearchResult interface for search results
 type SearchResult interface {
-	// TotalHits 获取命中总数
+	// TotalHits returns the total number of matching documents
 	TotalHits() int64
-	// Hits 获取命中结果
+	// Hits returns the matched documents
 	Hits() []interface{}
 }

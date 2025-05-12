@@ -6,25 +6,25 @@ import (
 	"time"
 )
 
-// FeedEvent 表示一个可能会产生 Feed 的事件
+// FeedEvent represents an event that may generate a Feed
 type FeedEvent struct {
 	ID        int64                  `json:"id"`
-	UserID    int64                  `json:"user_id"`    // 事件发起者
-	EventType string                 `json:"event_type"` // 如 "article_published", "user_followed"
-	Content   map[string]interface{} `json:"content"`    // 事件具体内容
+	UserID    int64                  `json:"user_id"`    // Event initiator
+	EventType string                 `json:"event_type"` // e.g., "article_published", "user_followed"
+	Content   map[string]interface{} `json:"content"`    // Specific event content
 	CreatedAt time.Time              `json:"created_at"`
 }
 
-// UserFeedItem 表示用户收件箱中的一个 Feed 项
+// UserFeedItem represents a Feed item in a user's inbox
 type UserFeedItem struct {
-	ItemID    string    `json:"item_id"`   // 通常是 "类型:ID" 格式，如 "article:123"
-	ItemType  string    `json:"item_type"` // 如 "article", "follow"
-	ActorID   int64     `json:"actor_id"`  // 动作发起者ID
-	Timestamp time.Time `json:"timestamp"` // 用于排序
-	Content   string    `json:"content"`   // JSON 格式的内容摘要
+	ItemID    string    `json:"item_id"`   // Usually in "type:ID" format, e.g., "article:123"
+	ItemType  string    `json:"item_type"` // e.g., "article", "follow"
+	ActorID   int64     `json:"actor_id"`  // ID of the action initiator
+	Timestamp time.Time `json:"timestamp"` // Used for sorting
+	Content   string    `json:"content"`   // Content summary in JSON format
 }
 
-// NewUserFeedItem 创建一个新的 UserFeedItem
+// NewUserFeedItem creates a new UserFeedItem
 func NewUserFeedItem(itemType string, itemID int64, actorID int64, timestamp time.Time, content map[string]interface{}) (UserFeedItem, error) {
 	contentJSON, err := json.Marshal(content)
 	if err != nil {
@@ -40,16 +40,16 @@ func NewUserFeedItem(itemType string, itemID int64, actorID int64, timestamp tim
 	}, nil
 }
 
-// RenderedFeedItem 表示渲染到前端的 Feed 项
+// RenderedFeedItem represents a Feed item rendered for the frontend
 type RenderedFeedItem struct {
 	ID        string    `json:"id"`
-	ActorName string    `json:"actor_name"` // 动作发起者名称
-	ActorID   int64     `json:"actor_id"`   // 动作发起者ID
-	Verb      string    `json:"verb"`       // 如 "published", "followed", "liked"
-	Object    string    `json:"object"`     // 如 "article", "user"
-	ObjectID  int64     `json:"object_id"`  // 对象ID
-	Title     string    `json:"title"`      // 标题（如果适用）
-	Summary   string    `json:"summary"`    // 内容摘要
-	Link      string    `json:"link"`       // 跳转链接
-	Timestamp time.Time `json:"timestamp"`  // 事件时间
+	ActorName string    `json:"actor_name"` // Name of the action initiator
+	ActorID   int64     `json:"actor_id"`   // ID of the action initiator
+	Verb      string    `json:"verb"`       // e.g., "published", "followed", "liked"
+	Object    string    `json:"object"`     // e.g., "article", "user"
+	ObjectID  int64     `json:"object_id"`  // Object ID
+	Title     string    `json:"title"`      // Title (if applicable)
+	Summary   string    `json:"summary"`    // Content summary
+	Link      string    `json:"link"`       // Redirect link
+	Timestamp time.Time `json:"timestamp"`  // Event timestamp
 }

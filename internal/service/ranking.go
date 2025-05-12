@@ -78,7 +78,7 @@ func (s *BatchRankingService) topN(ctx context.Context) ([]domain.Article, error
 		}
 
 		if len(articles) == 0 {
-			break // 如果没有文章，直接退出循环
+			break // If no more articles, break the loop
 		}
 
 		ids := make([]int64, len(articles))
@@ -119,7 +119,7 @@ func (s *BatchRankingService) topN(ctx context.Context) ([]domain.Article, error
 		}
 
 		// If the time difference between the last article and now is greater than 7 days, break
-		// to ignore the articles that are too old
+		// to ignore articles that are too old
 		if len(articles) < s.batchSize || now.Sub(articles[len(articles)-1].UpdatedAt).Hours() > 24*7 {
 			// If the number of articles is less than the batch size, we have reached the end
 			break
@@ -127,11 +127,11 @@ func (s *BatchRankingService) topN(ctx context.Context) ([]domain.Article, error
 		offst += s.batchSize
 	}
 
-	// 修复索引越界问题
+	// Fix index out of bounds issue
 	size := topN.Len()
 	res := make([]domain.Article, 0, size)
 
-	// 循环出队并添加到结果中
+	// Dequeue in a loop and add to the result
 	for topN.Len() > 0 {
 		item, err := topN.Dequeue()
 		if err != nil {
@@ -140,10 +140,10 @@ func (s *BatchRankingService) topN(ctx context.Context) ([]domain.Article, error
 		res = append(res, item.art)
 	}
 
-	// 如果需要保持从高分到低分的顺序，可以反转结果
-	// 因为优先队列是按照分数从低到高出队的
+	// If you need to maintain the order from high score to low score, you can reverse the result
+	// because the priority queue dequeues in ascending order of score
 	if len(res) > 1 {
-		// 反转结果数组，使得高分排在前面
+		// Reverse the result array so that high scores are ranked first
 		for i, j := 0, len(res)-1; i < j; i, j = i+1, j-1 {
 			res[i], res[j] = res[j], res[i]
 		}

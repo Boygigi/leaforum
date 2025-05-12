@@ -173,7 +173,7 @@ func (r *CachedUserRepository) UpdateBalance(ctx context.Context, userID int64, 
 		return err
 	}
 
-	// 清除缓存以便下次获取最新的余额
+	// Clear the cache for the user
 	r.cache.Del(ctx, userID)
 
 	return nil

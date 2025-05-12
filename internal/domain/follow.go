@@ -1,17 +1,17 @@
 package domain
 
-// FollowRelation 关注数据
+// FollowRelation represents follow relationship data
 type FollowRelation struct {
-	// 被关注的人
+	// The user being followed
 	Followee int64
-	// 关注的人
+	// The user who follows
 	Follower int64
 }
 
-// FollowStatistics 关注统计
+// FollowStatistics represents follow statistics
 type FollowStatistics struct {
-	// 被多少人关注
+	// Number of followers
 	Followers int64
-	// 自己关注了多少人
+	// Number of users being followed
 	Followees int64
 }

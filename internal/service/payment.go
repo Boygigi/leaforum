@@ -88,7 +88,6 @@ func (n *NativePaymentService) HandleCallback(ctx context.Context, txn *payments
 }
 
 func (n *NativePaymentService) updateByTxn(ctx context.Context, txn *payments.Transaction) error {
-	// 将微信支付的状态转换为我们自己的状态
 	status, ok := n.status[*txn.TradeState]
 
 	if !ok {
@@ -108,7 +107,7 @@ func (n *NativePaymentService) updateByTxn(ctx context.Context, txn *payments.Tr
 	return nil
 }
 
-// SyncWechatInfo 兜底查询，与微信进行对账
+// SyncWechatInfo synchronizes the payment information with WeChat.
 func (n *NativePaymentService) SyncWechatInfo(ctx context.Context, BizTradeNo string) error {
 	txn, _, err := n.svc.QueryOrderByOutTradeNo(ctx, native.QueryOrderByOutTradeNoRequest{
 		OutTradeNo: core.String(BizTradeNo),

@@ -12,9 +12,9 @@ type Reward struct {
 	Biz          string `gorm:"index:biz_biz_id"`
 	BizId        int64  `gorm:"index:biz_biz_id"`
 	BizName      string
-	TargetUserId int64 `gorm:"index"` // 被打赏的人
+	TargetUserId int64 `gorm:"index"` // The user being rewarded
 	Status       uint8
-	UserId       int64 // 发起打赏的人
+	UserId       int64 // The user who initiated the reward
 	Amount       int64
 	CreatedAt    int64
 	UpdatedAt    int64

@@ -1,6 +1,6 @@
 package domain
 
-// 打赏的目标
+// Target of the reward
 type Target struct {
 	Biz     string
 	BizId   int64
@@ -14,7 +14,7 @@ type Reward struct {
 	Target Target
 	Amt    int64
 	Status RewardStatus
-	// 这里未来可以引入货币类型
+	// Currency type can be introduced here in the future
 }
 
 type RewardStatus int
@@ -30,7 +30,7 @@ func (s Reward) Completed() bool {
 	return s.Status == RewardStatusFailed || s.Status == RewardStatusPaid
 }
 
-// 二维码
+// QR Code
 type CodeURL struct {
 	Rid int64
 	URL string

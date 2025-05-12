@@ -9,11 +9,11 @@ import (
 )
 
 const (
-	// UserIndexName 用户索引名称
+	// UserIndexName index name for users
 	UserIndexName = "users"
 )
 
-// UserDocument 用户索引文档
+// UserDocument elasticsearch document for user
 type UserDocument struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -23,17 +23,17 @@ type UserDocument struct {
 	UpdateAt int64  `json:"update_at"`
 }
 
-// GetID 获取唯一标识符
+// GetID get unique identifier
 func (u *UserDocument) GetID() string {
 	return u.ID
 }
 
-// GetIndexName 获取索引名称
+// GetIndexName get index name
 func (u *UserDocument) GetIndexName() string {
 	return UserIndexName
 }
 
-// ToIndexDoc 转换为索引文档
+// ToIndexDoc convert to index document
 func (u *UserDocument) ToIndexDoc() map[string]interface{} {
 	return map[string]interface{}{
 		"id":        u.ID,
@@ -45,7 +45,7 @@ func (u *UserDocument) ToIndexDoc() map[string]interface{} {
 	}
 }
 
-// FromDomain 从领域模型转换
+// FromDomain convert from domain model
 func (u *UserDocument) FromDomain(user domain.User) {
 	u.ID = strconv.FormatInt(user.ID, 10)
 	u.Name = user.Name
@@ -55,7 +55,7 @@ func (u *UserDocument) FromDomain(user domain.User) {
 	u.UpdateAt = user.UpdateAt
 }
 
-// UserIndexMapping 用户索引映射
+// UserIndexMapping mapping for user index
 var UserIndexMapping = map[string]interface{}{
 	"mappings": map[string]interface{}{
 		"properties": map[string]interface{}{
@@ -90,17 +90,17 @@ var UserIndexMapping = map[string]interface{}{
 	},
 }
 
-// UserSearchable 用户搜索实现
+// UserSearchable implements user search
 type UserSearchable struct{}
 
-// NewUserSearchable 创建用户搜索
+// NewUserSearchable create user search
 func NewUserSearchable() *UserSearchable {
 	return &UserSearchable{}
 }
 
-// BuildSearchRequest 构建搜索请求
+// BuildSearchRequest build search request
 func (s *UserSearchable) BuildSearchRequest(query string, from, size int) map[string]interface{} {
-	// 主要搜索姓名、邮箱、手机号
+	// Search by name, email, and phone
 	return map[string]interface{}{
 		"query": map[string]interface{}{
 			"bool": map[string]interface{}{
@@ -140,18 +140,18 @@ func (s *UserSearchable) BuildSearchRequest(query string, from, size int) map[st
 	}
 }
 
-// GetIndexName 获取索引名称
+// GetIndexName get index name
 func (s *UserSearchable) GetIndexName() string {
 	return UserIndexName
 }
 
-// UserSearchService 用户搜索服务
+// UserSearchService service for user search
 type UserSearchService struct {
 	indexService  IndexService
 	searchService SearchService
 }
 
-// NewUserSearchService 创建用户搜索服务
+// NewUserSearchService create user search service
 func NewUserSearchService(indexService IndexService, searchService SearchService) *UserSearchService {
 	return &UserSearchService{
 		indexService:  indexService,
@@ -159,14 +159,14 @@ func NewUserSearchService(indexService IndexService, searchService SearchService
 	}
 }
 
-// IndexUser 索引用户
+// IndexUser index a user
 func (s *UserSearchService) IndexUser(ctx context.Context, user domain.User) error {
 	doc := &UserDocument{}
 	doc.FromDomain(user)
 	return s.indexService.Index(ctx, doc)
 }
 
-// BulkIndexUsers 批量索引用户
+// BulkIndexUsers bulk index users
 func (s *UserSearchService) BulkIndexUsers(ctx context.Context, users []domain.User) error {
 	if len(users) == 0 {
 		return nil
@@ -182,24 +182,24 @@ func (s *UserSearchService) BulkIndexUsers(ctx context.Context, users []domain.U
 	return s.indexService.BulkIndex(ctx, docs)
 }
 
-// DeleteUser 删除用户索引
+// DeleteUser delete user index
 func (s *UserSearchService) DeleteUser(ctx context.Context, userID int64) error {
 	return s.indexService.Delete(ctx, UserIndexName, strconv.FormatInt(userID, 10))
 }
 
-// Search 搜索用户
+// Search search users
 func (s *UserSearchService) Search(ctx context.Context, query string, from, size int) (map[string]interface{}, error) {
 	searchable := NewUserSearchable()
 	return s.searchService.Search(ctx, searchable, query, from, size)
 }
 
-// ProcessSearchResult 处理搜索结果
+// ProcessSearchResult process search results
 func (s *UserSearchService) ProcessSearchResult(result map[string]interface{}) ([]domain.User, int64, error) {
-	// 解析总数
+	// Parse total count
 	hits := result["hits"].(map[string]interface{})
 	total := hits["total"].(map[string]interface{})["value"].(float64)
 
-	// 解析结果
+	// Parse results
 	hitsList := hits["hits"].([]interface{})
 	users := make([]domain.User, 0, len(hitsList))
 
@@ -237,7 +237,7 @@ func (s *UserSearchService) ProcessSearchResult(result map[string]interface{}) (
 	return users, int64(total), nil
 }
 
-// EnsureIndex 确保索引存在
+// EnsureIndex ensure index exists
 func (s *UserSearchService) EnsureIndex(ctx context.Context) error {
 	exists, err := s.indexService.IndexExists(ctx, UserIndexName)
 	if err != nil {

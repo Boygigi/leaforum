@@ -11,23 +11,23 @@ import (
 )
 
 type FollowService interface {
-	// Follow 关注用户
+	// Follow follows a user
 	Follow(ctx context.Context, follower, followee int64) error
-	// CancelFollow 取消关注
+	// CancelFollow cancels following a user
 	CancelFollow(ctx context.Context, follower, followee int64) error
-	// GetFollowInfo 获取关注信息
+	// GetFollowInfo gets follow information
 	GetFollowInfo(ctx context.Context, follower, followee int64) (bool, error)
-	// GetFolloweeList 获取关注列表
+	// GetFolloweeList gets the list of users being followed
 	GetFolloweeList(ctx context.Context, follower, offset, limit int64) ([]domain.FollowRelation, error)
-	// GetFollowerList 获取粉丝列表
+	// GetFollowerList gets the list of followers
 	GetFollowerList(ctx context.Context, followee, offset, limit int64) ([]domain.FollowRelation, error)
-	// GetFollowStatistics 获取统计数据
+	// GetFollowStatistics gets follow statistics
 	GetFollowStatistics(ctx context.Context, uid int64) (domain.FollowStatistics, error)
 }
 
 type followService struct {
 	repo     repository.FollowRepository
-	feedProd feedevents.Producer // 修改为Feed事件生产者
+	feedProd feedevents.Producer // feed event producer
 }
 
 func NewFollowService(
@@ -46,15 +46,15 @@ func (s *followService) Follow(ctx context.Context, follower, followee int64) er
 		return err
 	}
 
-	// 发送 Feed 事件
+	// Send feed event
 	if s.feedProd != nil {
 		go func() {
-			// 创建新的context，避免原context取消导致goroutine提前退出
+			// Create new context to avoid premature cancellation from parent context
 			ctxTimeout, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 
 			if err := s.feedProd.ProduceUserFollowedEvent(ctxTimeout, follower, followee); err != nil {
-				fmt.Println("Failed to send user followed feed event:", err)
+				fmt.Println("failed to send user followed feed event:", err)
 			}
 		}()
 	}

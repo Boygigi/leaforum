@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	// 使用Hash结构存储统计数据，所有用户的统计信息都存在这个Hash表中
+	// Use Hash structure to store statistical data, all users' statistical information is stored in this Hash table
 	followStatisticsKey = "follow:statistics"
-	// 使用Hash结构存储关注关系，每个用户关注的人存在一个Hash表中
+	// Use Hash structure to store follow relationships, each user's followed people are stored in a Hash table
 	followRelationKeyPrefix = "follow:relation:"
 )
 
@@ -36,7 +36,7 @@ func NewRedisFollowCache(client redis.Cmdable) FollowCache {
 }
 
 func (r *RedisFollowCache) GetStatistics(ctx context.Context, uid int64) (domain.FollowStatistics, error) {
-	// 从Hash表中获取对应用户ID的统计数据
+	// Get statistical data for the corresponding user ID from the Hash table
 	uidStr := strconv.FormatInt(uid, 10)
 	val, err := r.client.HGet(ctx, followStatisticsKey, uidStr).Result()
 	if err != nil {
@@ -49,7 +49,7 @@ func (r *RedisFollowCache) GetStatistics(ctx context.Context, uid int64) (domain
 }
 
 func (r *RedisFollowCache) SetStatistics(ctx context.Context, uid int64, statistics domain.FollowStatistics) error {
-	// 将统计数据序列化后存入Hash表
+	// Serialize statistical data and store it in the Hash table
 	uidStr := strconv.FormatInt(uid, 10)
 	val, err := json.Marshal(statistics)
 	if err != nil {
@@ -59,28 +59,28 @@ func (r *RedisFollowCache) SetStatistics(ctx context.Context, uid int64, statist
 }
 
 func (r *RedisFollowCache) AddFollow(ctx context.Context, follower, followee int64) error {
-	// 使用事务确保原子性
+	// Use a transaction to ensure atomicity
 	pipe := r.client.Pipeline()
 	followerStr := strconv.FormatInt(follower, 10)
 	followeeStr := strconv.FormatInt(followee, 10)
 	relationKey := fmt.Sprintf("%s%d", followRelationKeyPrefix, follower)
 
-	// 1. 设置关注关系
+	// 1. Set follow relationship
 	pipe.HSet(ctx, relationKey, followeeStr, 1)
 
-	// 2. 尝试更新关注者的统计数据
+	// 2. Try to update the follower's statistical data
 	followerStatsCmd := pipe.HGet(ctx, followStatisticsKey, followerStr)
 
-	// 3. 尝试更新被关注者的统计数据
+	// 3. Try to update the followee's statistical data
 	followeeStatsCmd := pipe.HGet(ctx, followStatisticsKey, followeeStr)
 
-	// 执行事务
+	// Execute transaction
 	_, err := pipe.Exec(ctx)
 	if err != nil {
 		return err
 	}
 
-	// 处理关注者统计数据
+	// Process follower's statistical data
 	followerStatsVal, err := followerStatsCmd.Result()
 	if err == nil {
 		var stats domain.FollowStatistics
@@ -92,7 +92,7 @@ func (r *RedisFollowCache) AddFollow(ctx context.Context, follower, followee int
 		}
 	}
 
-	// 处理被关注者统计数据
+	// Process followee's statistical data
 	followeeStatsVal, err := followeeStatsCmd.Result()
 	if err == nil {
 		var stats domain.FollowStatistics
@@ -108,28 +108,28 @@ func (r *RedisFollowCache) AddFollow(ctx context.Context, follower, followee int
 }
 
 func (r *RedisFollowCache) RemoveFollow(ctx context.Context, follower, followee int64) error {
-	// 使用事务确保原子性
+	// Use a transaction to ensure atomicity
 	pipe := r.client.Pipeline()
 	followerStr := strconv.FormatInt(follower, 10)
 	followeeStr := strconv.FormatInt(followee, 10)
 	relationKey := fmt.Sprintf("%s%d", followRelationKeyPrefix, follower)
 
-	// 1. 删除关注关系
+	// 1. Delete follow relationship
 	pipe.HDel(ctx, relationKey, followeeStr)
 
-	// 2. 尝试更新关注者的统计数据
+	// 2. Try to update the follower's statistical data
 	followerStatsCmd := pipe.HGet(ctx, followStatisticsKey, followerStr)
 
-	// 3. 尝试更新被关注者的统计数据
+	// 3. Try to update the followee's statistical data
 	followeeStatsCmd := pipe.HGet(ctx, followStatisticsKey, followeeStr)
 
-	// 执行事务
+	// Execute transaction
 	_, err := pipe.Exec(ctx)
 	if err != nil {
 		return err
 	}
 
-	// 处理关注者统计数据
+	// Process follower's statistical data
 	followerStatsVal, err := followerStatsCmd.Result()
 	if err == nil {
 		var stats domain.FollowStatistics
@@ -144,7 +144,7 @@ func (r *RedisFollowCache) RemoveFollow(ctx context.Context, follower, followee 
 		}
 	}
 
-	// 处理被关注者统计数据
+	// Process followee's statistical data
 	followeeStatsVal, err := followeeStatsCmd.Result()
 	if err == nil {
 		var stats domain.FollowStatistics
@@ -163,7 +163,7 @@ func (r *RedisFollowCache) RemoveFollow(ctx context.Context, follower, followee 
 }
 
 func (r *RedisFollowCache) IsFollowing(ctx context.Context, follower, followee int64) (bool, error) {
-	// 检查Hash中是否存在特定关系
+	// Check if a specific relationship exists in the Hash
 	relationKey := fmt.Sprintf("%s%d", followRelationKeyPrefix, follower)
 	followeeStr := strconv.FormatInt(followee, 10)
 

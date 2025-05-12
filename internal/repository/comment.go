@@ -10,31 +10,31 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// CommentRepository 评论仓库接口
+// CommentRepository is the interface for comment repository
 type CommentRepository interface {
-	// CreateComment 创建评论
+	// CreateComment creates a comment
 	CreateComment(ctx context.Context, comment domain.Comment) (int64, error)
-	// GetComment 根据ID获取评论
+	// GetComment gets a comment by ID
 	GetComment(ctx context.Context, id int64) (domain.Comment, error)
-	// GetRootComments 获取根评论列表
+	// GetRootComments gets a list of root comments
 	GetRootComments(ctx context.Context, biz string, bizID int64, minID int64, limit int) ([]domain.Comment, error)
-	// GetChildrenComments 获取子评论列表
+	// GetChildrenComments gets a list of child comments
 	GetChildrenComments(ctx context.Context, parentID int64, minID int64, limit int) ([]domain.Comment, error)
-	// DeleteComment 删除评论及其所有子评论
+	// DeleteComment deletes a comment and all its child comments
 	DeleteComment(ctx context.Context, id int64) error
-	// GetHotComments 获取热门评论（按子评论数量降序）
+	// GetHotComments gets hot comments (sorted by the number of child comments in descending order)
 	GetHotComments(ctx context.Context, biz string, bizID int64, limit int) ([]domain.Comment, error)
-	// PreloadArticleComments 预加载文章前三条评论及其子评论
+	// PreloadArticleComments preloads the first three comments of an article and their sub-comments
 	PreloadArticleComments(ctx context.Context, articleID int64) error
 }
 
-// CachedCommentRepository 带缓存的评论仓库实现
+// CachedCommentRepository is a cached implementation of the comment repository
 type CachedCommentRepository struct {
 	dao   dao.CommentDAO
 	cache cache.CommentCache
 }
 
-// NewCachedCommentRepository 创建带缓存的评论仓库
+// NewCachedCommentRepository creates a new cached comment repository
 func NewCachedCommentRepository(dao dao.CommentDAO, redisClient redis.Cmdable) CommentRepository {
 	return &CachedCommentRepository{
 		dao:   dao,
@@ -42,9 +42,9 @@ func NewCachedCommentRepository(dao dao.CommentDAO, redisClient redis.Cmdable) C
 	}
 }
 
-// CreateComment 创建评论
+// CreateComment creates a comment
 func (r *CachedCommentRepository) CreateComment(ctx context.Context, comment domain.Comment) (int64, error) {
-	// 转换为DAO模型
+	// Convert to DAO model
 	commentDAO := dao.Comment{
 		Content:   comment.Content,
 		UserID:    comment.UserID,
@@ -58,96 +58,96 @@ func (r *CachedCommentRepository) CreateComment(ctx context.Context, comment dom
 		UpdatedAt: time.Now().Unix(),
 	}
 
-	// 插入数据库
+	// Insert into database
 	id, err := r.dao.Insert(ctx, commentDAO)
 	if err != nil {
 		return 0, err
 	}
 
-	// 更新缓存
+	// Update cache
 	commentDAO.ID = id
 	_ = r.cache.SetComment(ctx, commentDAO, time.Minute*15)
 
 	return id, nil
 }
 
-// GetComment 根据ID获取评论
+// GetComment gets a comment by ID
 func (r *CachedCommentRepository) GetComment(ctx context.Context, id int64) (domain.Comment, error) {
-	// 先查缓存
+	// Check cache first
 	commentDAO, err := r.cache.GetComment(ctx, id)
 	if err == nil {
 		return r.convertToModel(commentDAO), nil
 	}
 
-	// 缓存未命中，查数据库
+	// Cache miss, query database
 	commentDAO, err = r.dao.GetByID(ctx, id)
 	if err != nil {
 		return domain.Comment{}, err
 	}
 
-	// 设置缓存
+	// Set cache
 	_ = r.cache.SetComment(ctx, commentDAO, time.Minute*15)
 
 	return r.convertToModel(commentDAO), nil
 }
 
-// GetRootComments 获取根评论列表
+// GetRootComments gets a list of root comments
 func (r *CachedCommentRepository) GetRootComments(ctx context.Context, biz string, bizID int64, minID int64, limit int) ([]domain.Comment, error) {
-	// 查询数据库
+	// Query database
 	commentsDAO, err := r.dao.GetRootComments(ctx, biz, bizID, minID, limit)
 	if err != nil {
 		return nil, err
 	}
 
-	// 转换为领域模型
+	// Convert to domain model
 	comments := make([]domain.Comment, 0, len(commentsDAO))
 	for _, commentDAO := range commentsDAO {
 		comments = append(comments, r.convertToModel(commentDAO))
 
-		// 同时更新缓存
+		// Update cache at the same time
 		_ = r.cache.SetComment(ctx, commentDAO, time.Minute*15)
 	}
 
 	return comments, nil
 }
 
-// GetChildrenComments 获取子评论列表
+// GetChildrenComments gets a list of child comments
 func (r *CachedCommentRepository) GetChildrenComments(ctx context.Context, parentID int64, minID int64, limit int) ([]domain.Comment, error) {
-	// 查询数据库
+	// Query database
 	commentsDAO, err := r.dao.GetChildrenComments(ctx, parentID, minID, limit)
 	if err != nil {
 		return nil, err
 	}
 
-	// 转换为领域模型
+	// Convert to domain model
 	comments := make([]domain.Comment, 0, len(commentsDAO))
 	for _, commentDAO := range commentsDAO {
 		comments = append(comments, r.convertToModel(commentDAO))
 
-		// 同时更新缓存
+		// Update cache at the same time
 		_ = r.cache.SetComment(ctx, commentDAO, time.Minute*5)
 	}
 
 	return comments, nil
 }
 
-// DeleteComment 删除评论及其所有子评论
+// DeleteComment deletes a comment and all its child comments
 func (r *CachedCommentRepository) DeleteComment(ctx context.Context, id int64) error {
-	// 先获取评论，确认存在并获取相关信息
+	// Get the comment first to confirm existence and get related information
 	comment, err := r.dao.GetByID(ctx, id)
 	if err != nil {
 		return err
 	}
 
-	// 删除数据库中的评论及其子评论
+	// Delete the comment and its child comments from the database
 	if err := r.dao.DeleteByID(ctx, id); err != nil {
 		return err
 	}
 
-	// 删除缓存
+	// Delete from cache
 	_ = r.cache.DelComment(ctx, id)
 
-	// 如果是文章评论，清除热门评论缓存
+	// If it's an article comment, clear the hot comments cache
 	if comment.Biz == "article" {
 		_ = r.cache.DelHotComments(ctx, comment.Biz, comment.BizID)
 	}
@@ -155,12 +155,12 @@ func (r *CachedCommentRepository) DeleteComment(ctx context.Context, id int64) e
 	return nil
 }
 
-// GetHotComments 获取热门评论
+// GetHotComments gets hot comments
 func (r *CachedCommentRepository) GetHotComments(ctx context.Context, biz string, bizID int64, limit int) ([]domain.Comment, error) {
-	// 先查缓存
+	// Check cache first
 	commentsDAO, err := r.cache.GetHotComments(ctx, biz, bizID)
 	if err == nil && len(commentsDAO) > 0 {
-		// 转换为领域模型
+		// Convert to domain model
 		comments := make([]domain.Comment, 0, len(commentsDAO))
 		for _, commentDAO := range commentsDAO {
 			comments = append(comments, r.convertToModel(commentDAO))
@@ -168,16 +168,16 @@ func (r *CachedCommentRepository) GetHotComments(ctx context.Context, biz string
 		return comments, nil
 	}
 
-	// 缓存未命中，查数据库
+	// Cache miss, query database
 	commentsDAO, err = r.dao.GetHotComments(ctx, biz, bizID, limit)
 	if err != nil {
 		return nil, err
 	}
 
-	// 更新缓存
+	// Update cache
 	_ = r.cache.SetHotComments(ctx, biz, bizID, commentsDAO, time.Hour*2)
 
-	// 转换为领域模型
+	// Convert to domain model
 	comments := make([]domain.Comment, 0, len(commentsDAO))
 	for _, commentDAO := range commentsDAO {
 		comments = append(comments, r.convertToModel(commentDAO))
@@ -186,19 +186,19 @@ func (r *CachedCommentRepository) GetHotComments(ctx context.Context, biz string
 	return comments, nil
 }
 
-// PreloadArticleComments 预加载文章前三条评论及其子评论
+// PreloadArticleComments preloads the first three comments of an article and their sub-comments
 func (r *CachedCommentRepository) PreloadArticleComments(ctx context.Context, articleID int64) error {
-	// 获取文章前三条热门评论
+	// Get the top three hot comments for the article
 	comments, err := r.dao.GetHotComments(ctx, "article", articleID, 3)
 	if err != nil {
 		return err
 	}
 
-	// 预加载到缓存
+	// Preload to cache
 	return r.cache.PreloadComments(ctx, "article", articleID, comments)
 }
 
-// convertToModel 将DAO模型转换为领域模型
+// convertToModel converts a DAO model to a domain model
 func (r *CachedCommentRepository) convertToModel(comment dao.Comment) domain.Comment {
 	return domain.Comment{
 		ID:        comment.ID,

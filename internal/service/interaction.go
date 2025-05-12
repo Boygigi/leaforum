@@ -68,27 +68,27 @@ func (s *InteractionService) Like(ctx context.Context, biz string, bizId, uid in
 		return err
 	}
 
-	// 发送Feed事件（仅对文章点赞发送）
+	// Send feed event (only for article likes)
 	if biz == "article" && s.feedProd != nil {
-		// 获取文章作者ID
+		// Get article author ID
 		var authorID int64
 
-		// 从文章服务获取文章信息
+		// Get article info from article service
 		article, err := s.articleSvc.FindPublicArticleById(ctx, bizId, uid)
 		if err != nil {
-			// 仅记录错误日志，不影响主流程
-			fmt.Printf("获取文章信息失败: %v\n", err)
+			// Log error but don't affect main flow
+			fmt.Printf("failed to get article information: %v\n", err)
 		} else {
 			authorID = article.Author.ID
 		}
 
-		// 异步发送Feed事件，避免阻塞主流程
+		// Send feed event asynchronously to avoid blocking
 		go func(aid int64) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 			if err := s.feedProd.ProduceArticleLikedEvent(ctx, uid, bizId, aid); err != nil {
-				// 记录错误日志，但不影响主流程
-				fmt.Printf("发送点赞Feed事件失败: %v\n", err)
+				// Log error but don't affect main flow
+				fmt.Printf("failed to send like feed event: %v\n", err)
 			}
 		}(authorID)
 	}
@@ -120,27 +120,27 @@ func (s *InteractionService) Collect(ctx context.Context, biz string, bizId, cid
 		return err
 	}
 
-	// 发送Feed事件（仅对文章收藏发送）
+	// Send feed event (only for article collections)
 	if biz == "article" && s.feedProd != nil {
-		// 获取文章作者ID
+		// Get article author ID
 		var authorID int64
 
-		// 从文章服务获取文章信息
+		// Get article info from article service
 		article, err := s.articleSvc.FindPublicArticleById(ctx, bizId, uid)
 		if err != nil {
-			// 仅记录错误日志，不影响主流程
-			fmt.Printf("获取文章信息失败: %v\n", err)
+			// Log error but don't affect main flow
+			fmt.Printf("failed to get article information: %v\n", err)
 		} else {
 			authorID = article.Author.ID
 		}
 
-		// 异步发送Feed事件，避免阻塞主流程
+		// Send feed event asynchronously to avoid blocking
 		go func(aid int64) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 			if err := s.feedProd.ProduceArticleCollectedEvent(ctx, uid, bizId, aid); err != nil {
-				// 记录错误日志，但不影响主流程
-				fmt.Printf("发送收藏Feed事件失败: %v\n", err)
+				// Log error but don't affect main flow
+				fmt.Printf("failed to send collection feed event: %v\n", err)
 			}
 		}(authorID)
 	}

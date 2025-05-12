@@ -12,22 +12,22 @@ import (
 )
 
 const (
-	// ConsumerGroupID 是 Feed 消费者组的 ID
+	// ConsumerGroupID is the ID of the Feed consumer group
 	ConsumerGroupID = "feed_consumer_group"
-	// MaxFanoutBatchSize 是每批处理的最大粉丝数量
+	// MaxFanoutBatchSize is the maximum number of followers to process in each batch
 	MaxFanoutBatchSize = 1000
-	// MaxFollowerForPush 是使用推模型的最大粉丝数量阈值
-	// 如果粉丝数量超过此值，将不会直接推送到所有粉丝的收件箱
+	// MaxFollowerForPush is the maximum follower count threshold for using the push model
+	// If the follower count exceeds this value, it will not be directly pushed to all followers' inboxes
 	MaxFollowerForPush = 100000
 )
 
-// FeedConsumer 是 Feed 事件消费者接口
+// Consumer is the Feed event consumer interface
 type Consumer interface {
-	// Start 启动消费者
+	// Start starts the consumer
 	Start(ctx context.Context) error
 }
 
-// KafkaFeedConsumer 是基于 Kafka 的 Feed 事件消费者
+// KafkaFeedConsumer is a Kafka-based Feed event consumer
 type KafkaFeedConsumer struct {
 	client      sarama.ConsumerGroup
 	feedRepo    repository.FeedRepository
@@ -36,7 +36,7 @@ type KafkaFeedConsumer struct {
 	userRepo    repository.UserRepositoryInterface
 }
 
-// NewKafkaFeedConsumer 创建一个新的 KafkaFeedConsumer
+// NewKafkaFeedConsumer creates a new KafkaFeedConsumer
 func NewKafkaFeedConsumer(
 	client sarama.Client,
 	feedRepo repository.FeedRepository,
@@ -58,48 +58,48 @@ func NewKafkaFeedConsumer(
 	}
 }
 
-// Start 启动消费者
+// Start starts the consumer
 func (k *KafkaFeedConsumer) Start(ctx context.Context) error {
-	log.Printf("📩 Feed 消费者开始启动，订阅主题: %s", FeedTopic)
+	log.Printf("Feed consumer starting, subscribing to topic: %s", FeedTopic)
 	topics := []string{FeedTopic}
 	for {
 		select {
 		case <-ctx.Done():
-			log.Printf("🛑 Feed 消费者收到停止信号，即将退出")
+			log.Printf("Feed consumer received stop signal, exiting")
 			return ctx.Err()
 		default:
-			log.Printf("🔄 Feed 消费者开始一轮消费")
+			log.Printf("Feed consumer starting a new round of consumption")
 			err := k.client.Consume(ctx, topics, k)
 			if err != nil {
-				log.Printf("❌ Feed 消费错误: %v，将在5秒后重试", err)
-				time.Sleep(time.Second * 5) // 出错后等待一段时间再重试
+				log.Printf("Feed consumption error: %v, retrying in 5 seconds", err)
+				time.Sleep(time.Second * 5) // Wait for a while before retrying after an error
 			}
 		}
 	}
 }
 
-// Setup 是在消费者会话开始前调用的钩子
+// Setup is a hook called before the consumer session starts
 func (k *KafkaFeedConsumer) Setup(sarama.ConsumerGroupSession) error {
-	log.Printf("🔧 Feed 消费者会话已初始化")
+	log.Printf("Feed consumer session initialized")
 	return nil
 }
 
-// Cleanup 是在消费者会话结束后调用的钩子
+// Cleanup is a hook called after the consumer session ends
 func (k *KafkaFeedConsumer) Cleanup(sarama.ConsumerGroupSession) error {
-	log.Printf("🧹 Feed 消费者会话已清理")
+	log.Printf("Feed consumer session cleaned up")
 	return nil
 }
 
-// ConsumeClaim 处理从 Kafka 接收到的消息
+// ConsumeClaim processes messages received from Kafka
 func (k *KafkaFeedConsumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim sarama.ConsumerGroupClaim) error {
-	log.Printf("📬 Feed 消费者开始处理分区 %d 的消息", claim.Partition())
+	log.Printf("Feed consumer starting to process messages for partition %d", claim.Partition())
 	for msg := range claim.Messages() {
-		log.Printf("📨 收到新的 Feed 事件消息: 偏移=%d, 分区=%d", msg.Offset, msg.Partition)
+		log.Printf("Received new Feed event message: offset=%d, partition=%d", msg.Offset, msg.Partition)
 
 		if err := k.processFeedEvent(session.Context(), msg); err != nil {
-			log.Printf("❌ 处理 Feed 事件失败: %v", err)
+			log.Printf("Failed to process Feed event: %v", err)
 		} else {
-			log.Printf("✅ 成功处理 Feed 事件消息: 偏移=%d, 分区=%d", msg.Offset, msg.Partition)
+			log.Printf("Successfully processed Feed event message: offset=%d, partition=%d", msg.Offset, msg.Partition)
 		}
 
 		session.MarkMessage(msg, "")
@@ -107,88 +107,88 @@ func (k *KafkaFeedConsumer) ConsumeClaim(session sarama.ConsumerGroupSession, cl
 	return nil
 }
 
-// processFeedEvent 处理单个 Feed 事件
+// processFeedEvent processes a single Feed event
 func (k *KafkaFeedConsumer) processFeedEvent(ctx context.Context, msg *sarama.ConsumerMessage) error {
-	// 解析事件
+	// Parse event
 	var event domain.FeedEvent
 	if err := json.Unmarshal(msg.Value, &event); err != nil {
-		log.Printf("❌ 解析 Feed 事件失败: %v", err)
+		log.Printf("Failed to parse Feed event: %v", err)
 		return err
 	}
 
-	log.Printf("🔍 处理 Feed 事件: 类型=%s, ID=%d, 用户ID=%d", event.EventType, event.ID, event.UserID)
+	log.Printf("Processing Feed event: type=%s, ID=%d, UserID=%d", event.EventType, event.ID, event.UserID)
 
 	switch event.EventType {
 	case EventTypeArticlePublished:
-		log.Printf("📝 开始处理文章发布事件: ID=%d", event.ID)
+		log.Printf("Starting to process article published event: ID=%d", event.ID)
 		err := k.handleArticlePublished(ctx, event)
 		if err != nil {
-			log.Printf("❌ 文章发布事件处理失败: %v", err)
+			log.Printf("Article published event processing failed: %v", err)
 		} else {
-			log.Printf("✅ 文章发布事件处理成功: ID=%d", event.ID)
+			log.Printf("Article published event processed successfully: ID=%d", event.ID)
 		}
 		return err
 
 	case EventTypeArticleLiked:
-		log.Printf("👍 开始处理文章点赞事件: ID=%d", event.ID)
+		log.Printf("Starting to process article liked event: ID=%d", event.ID)
 		err := k.handleArticleLiked(ctx, event)
 		if err != nil {
-			log.Printf("❌ 文章点赞事件处理失败: %v", err)
+			log.Printf("Article liked event processing failed: %v", err)
 		} else {
-			log.Printf("✅ 文章点赞事件处理成功: ID=%d", event.ID)
+			log.Printf("Article liked event processed successfully: ID=%d", event.ID)
 		}
 		return err
 
 	case EventTypeUserFollowed:
-		log.Printf("👥 开始处理用户关注事件: ID=%d", event.ID)
+		log.Printf("Starting to process user followed event: ID=%d", event.ID)
 		err := k.handleUserFollowed(ctx, event)
 		if err != nil {
-			log.Printf("❌ 用户关注事件处理失败: %v", err)
+			log.Printf("User followed event processing failed: %v", err)
 		} else {
-			log.Printf("✅ 用户关注事件处理成功: ID=%d", event.ID)
+			log.Printf("User followed event processed successfully: ID=%d", event.ID)
 		}
 		return err
 
 	case EventTypeArticleCommented:
-		log.Printf("💬 开始处理文章评论事件: ID=%d", event.ID)
+		log.Printf("Starting to process article commented event: ID=%d", event.ID)
 		err := k.handleArticleCommented(ctx, event)
 		if err != nil {
-			log.Printf("❌ 文章评论事件处理失败: %v", err)
+			log.Printf("Article commented event processing failed: %v", err)
 		} else {
-			log.Printf("✅ 文章评论事件处理成功: ID=%d", event.ID)
+			log.Printf("Article commented event processed successfully: ID=%d", event.ID)
 		}
 		return err
 
 	case EventTypeArticleCollected:
-		log.Printf("⭐ 开始处理文章收藏事件: ID=%d", event.ID)
+		log.Printf("Starting to process article collected event: ID=%d", event.ID)
 		err := k.handleArticleCollected(ctx, event)
 		if err != nil {
-			log.Printf("❌ 文章收藏事件处理失败: %v", err)
+			log.Printf("Article collected event processing failed: %v", err)
 		} else {
-			log.Printf("✅ 文章收藏事件处理成功: ID=%d", event.ID)
+			log.Printf("Article collected event processed successfully: ID=%d", event.ID)
 		}
 		return err
 
 	default:
-		// 未知事件类型，忽略
-		log.Printf("⚠️ 收到未知事件类型: %s, 已忽略", event.EventType)
+		// Unknown event type, ignore
+		log.Printf("Received unknown event type: %s, ignored", event.EventType)
 		return nil
 	}
 }
 
-// handleArticlePublished 处理文章发布事件
+// handleArticlePublished handles article published events
 func (k *KafkaFeedConsumer) handleArticlePublished(ctx context.Context, event domain.FeedEvent) error {
-	// 从事件中获取信息
+	// Get information from the event
 	authorID := event.UserID
 	articleID, ok := event.Content["article_id"].(float64)
 	if !ok {
-		log.Printf("❌ 文章发布事件格式不正确: article_id 不存在或格式错误")
-		return nil // 跳过格式不正确的事件
+		log.Printf("Incorrect article published event format: article_id does not exist or format is incorrect")
+		return nil // Skip incorrectly formatted events
 	}
 
-	log.Printf("📄 处理文章发布事件: 作者ID=%d, 文章ID=%d", authorID, int64(articleID))
+	log.Printf("Processing article published event: AuthorID=%d, ArticleID=%d", authorID, int64(articleID))
 
-	// 创建 FeedItem
+	// Create FeedItem
 	item, err := domain.NewUserFeedItem(
 		"article",
 		int64(articleID),
@@ -201,32 +201,32 @@ func (k *KafkaFeedConsumer) handleArticlePublished(ctx context.Context, event do
 		},
 	)
 	if err != nil {
-		log.Printf("❌ 创建 Feed 项失败: %v", err)
+		log.Printf("Failed to create Feed item: %v", err)
 		return err
 	}
 
 	if err := k.feedRepo.AddToOutbox(ctx, authorID, item); err != nil {
-		log.Printf("❌ 添加到发件箱失败: %v", err)
+		log.Printf("Failed to add to outbox: %v", err)
 		return err
 	}
-	log.Printf("✅ 已添加到作者(ID=%d)的发件箱", authorID)
+	log.Printf("Added to author's (ID=%d) outbox", authorID)
 
-	// 2. 获取作者的粉丝数量
+	// 2. Get the author's follower count
 	followerStats, err := k.followRepo.GetStatistics(ctx, authorID)
 	if err != nil {
-		log.Printf("❌ 获取粉丝统计失败: %v", err)
+		log.Printf("Failed to get follower statistics: %v", err)
 		return err
 	}
-	log.Printf("📊 作者(ID=%d)的粉丝数量: %d", authorID, followerStats.Followers)
+	log.Printf("Author's (ID=%d) follower count: %d", authorID, followerStats.Followers)
 
-	// 如果粉丝数量超过阈值，则不使用推模型，依靠拉模型
+	// If the follower count exceeds the threshold, do not use the push model, rely on the pull model
 	if followerStats.Followers > MaxFollowerForPush {
-		// 为大V用户只推送给一部分活跃粉丝，或者完全不推送
-		log.Printf("👑 用户 %d 是大V (粉丝: %d)，不进行全面推送", authorID, followerStats.Followers)
+		// For users with many followers, only push to a portion of active followers, or don't push at all
+		log.Printf("User %d has many followers (Followers: %d), not performing full push", authorID, followerStats.Followers)
 		return nil
 	}
 
-	// 3. 获取作者的粉丝列表并推送
+	// 3. Get the author's follower list and push
 	offset := int64(0)
 	limit := int64(MaxFanoutBatchSize)
 
@@ -234,51 +234,51 @@ func (k *KafkaFeedConsumer) handleArticlePublished(ctx context.Context, event do
 	for {
 		followers, err := k.followRepo.GetFollowerList(ctx, authorID, offset, limit)
 		if err != nil {
-			log.Printf("❌ 获取粉丝列表失败: %v", err)
+			log.Printf("Failed to get follower list: %v", err)
 			return err
 		}
 
 		if len(followers) == 0 {
-			log.Printf("👥 没有更多粉丝，推送结束")
-			break // 没有更多粉丝了
+			log.Printf("No more followers, push ended")
+			break // No more followers
 		}
 
-		log.Printf("📨 开始向 %d 名粉丝推送 Feed", len(followers))
+		log.Printf("Starting to push Feed to %d followers", len(followers))
 
-		// 批量推送到粉丝的收件箱
+		// Batch push to followers' inboxes
 		successCount := 0
 		for _, follower := range followers {
 			if err := k.feedRepo.AddToInbox(ctx, follower.Follower, item); err != nil {
-				log.Printf("⚠️ 推送到用户 %d 的收件箱失败: %v", follower.Follower, err)
+				log.Printf("Failed to push to user %d's inbox: %v", follower.Follower, err)
 				continue
 			}
 			successCount++
 		}
 
 		totalFanoutCount += successCount
-		log.Printf("✅ 成功推送给 %d/%d 名粉丝", successCount, len(followers))
+		log.Printf("Successfully pushed to %d/%d followers", successCount, len(followers))
 
 		if len(followers) < int(limit) {
-			log.Printf("👥 粉丝批次不足，推送结束")
-			break // 没有更多粉丝了
+			log.Printf("Follower batch is not full, push ended")
+			break // No more followers
 		}
 
 		offset += limit
 	}
 
-	log.Printf("🎉 文章发布事件处理完成，共推送给 %d 名粉丝", totalFanoutCount)
+	log.Printf("Article published event processing complete, pushed to %d followers in total", totalFanoutCount)
 
 	return nil
 }
 
-// handleArticleLiked 处理文章点赞事件
+// handleArticleLiked handles article liked events
 func (k *KafkaFeedConsumer) handleArticleLiked(ctx context.Context, event domain.FeedEvent) error {
-	// 从事件中获取信息
+	// Get information from the event
 	likerID := event.UserID
 	articleID, _ := event.Content["article_id"].(float64)
 	authorID, _ := event.Content["author_id"].(float64)
 
-	// 创建 FeedItem
+	// Create FeedItem
 	item, err := domain.NewUserFeedItem(
 		"like",
 		int64(articleID),
@@ -295,20 +295,20 @@ func (k *KafkaFeedConsumer) handleArticleLiked(ctx context.Context, event domain
 		return err
 	}
 
-	// 将事件添加到被点赞文章作者的收件箱 (仅通知作者)
+	// Add the event to the liked article author's inbox (notify author only)
 	return k.feedRepo.AddToInbox(ctx, int64(authorID), item)
 }
 
-// handleUserFollowed 处理用户关注事件
+// handleUserFollowed handles user followed events
 func (k *KafkaFeedConsumer) handleUserFollowed(ctx context.Context, event domain.FeedEvent) error {
-	// 从事件中获取信息
+	// Get information from the event
 	followerID := event.UserID
 	followeeID, _ := event.Content["followee_id"].(float64)
 
-	// 创建 FeedItem
+	// Create FeedItem
 	item, err := domain.NewUserFeedItem(
 		"follow",
-		int64(followeeID), // 使用被关注者ID作为项目ID
+		int64(followeeID), // Use followee ID as item ID
 		followerID,
 		event.CreatedAt,
 		map[string]interface{}{
@@ -328,21 +328,21 @@ func (k *KafkaFeedConsumer) handleUserFollowed(ctx context.Context, event domain
 	return nil
 }
 
-// handleArticleCommented 处理文章评论事件
+// handleArticleCommented handles article commented events
 func (k *KafkaFeedConsumer) handleArticleCommented(ctx context.Context, event domain.FeedEvent) error {
-	// 从事件中获取信息
+	// Get information from the event
 	commenterID := event.UserID
 	articleID, _ := event.Content["article_id"].(float64)
 	commentID, _ := event.Content["comment_id"].(float64)
 	commentContent, _ := event.Content["comment_content"].(string)
 	authorID, _ := event.Content["author_id"].(float64)
 
-	// 截取评论内容 (如果太长)
+	// Truncate comment content (if too long)
 	if len(commentContent) > 50 {
 		commentContent = commentContent[:50] + "..."
 	}
 
-	// 创建 FeedItem
+	// Create FeedItem
 	item, err := domain.NewUserFeedItem(
 		"comment",
 		int64(commentID),
@@ -361,8 +361,8 @@ func (k *KafkaFeedConsumer) handleArticleCommented(ctx context.Context, event do
 		return err
 	}
 
-	// 将评论事件添加到被评论文章作者的收件箱 (仅通知作者)
-	// 如果评论者就是作者自己，则不需要额外通知
+	// Add the comment event to the commented article author's inbox (notify author only)
+	// If the commenter is the author, no additional notification is needed
 	if commenterID != int64(authorID) {
 		return k.feedRepo.AddToInbox(ctx, int64(authorID), item)
 	}
@@ -370,14 +370,14 @@ func (k *KafkaFeedConsumer) handleArticleCommented(ctx context.Context, event do
 	return nil
 }
 
-// handleArticleCollected 处理文章收藏事件
+// handleArticleCollected handles article collected events
 func (k *KafkaFeedConsumer) handleArticleCollected(ctx context.Context, event domain.FeedEvent) error {
-	// 从事件中获取信息
+	// Get information from the event
 	collectorID := event.UserID
 	articleID, _ := event.Content["article_id"].(float64)
 	authorID, _ := event.Content["author_id"].(float64)
 
-	// 创建 FeedItem
+	// Create FeedItem
 	item, err := domain.NewUserFeedItem(
 		"collect",
 		int64(articleID),
@@ -394,8 +394,8 @@ func (k *KafkaFeedConsumer) handleArticleCollected(ctx context.Context, event do
 		return err
 	}
 
-	// 将收藏事件添加到文章作者的收件箱 (仅通知作者)
-	// 如果收藏者就是作者自己，则不需要额外通知
+	// Add the collection event to the article author's inbox (notify author only)
+	// If the collector is the author, no additional notification is needed
 	if collectorID != int64(authorID) {
 		return k.feedRepo.AddToInbox(ctx, int64(authorID), item)
 	}

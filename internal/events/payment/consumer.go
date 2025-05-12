@@ -32,17 +32,17 @@ func (r *PaymentEventConsumer) Start() error {
 	return err
 }
 
-// Setup 实现sarama.ConsumerGroupHandler接口
+// Setup implements sarama.ConsumerGroupHandler interface
 func (r *PaymentEventConsumer) Setup(sarama.ConsumerGroupSession) error {
 	return nil
 }
 
-// Cleanup 实现sarama.ConsumerGroupHandler接口
+// Cleanup implements sarama.ConsumerGroupHandler interface
 func (r *PaymentEventConsumer) Cleanup(sarama.ConsumerGroupSession) error {
 	return nil
 }
 
-// ConsumeClaim 实现sarama.ConsumerGroupHandler接口
+// ConsumeClaim implements sarama.ConsumerGroupHandler interface
 func (r *PaymentEventConsumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim sarama.ConsumerGroupClaim) error {
 	for msg := range claim.Messages() {
 		var evt PaymentEvent

@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	fmt.Println("🍂 Welcome to Leaforum 🚀")
+	fmt.Println("Welcome to Leaforum - Starting Server")
 
 	// Load configuration
 	if err := InitViper(); err != nil {
@@ -27,7 +27,7 @@ func main() {
 
 	// Start consumers
 	for _, c := range app.Consumers {
-		consumer := c // 创建一个副本以避免闭包问题
+		consumer := c // Create a local copy to avoid closure issues
 		go func() {
 			err := consumer.Start(context.Background())
 			if err != nil {

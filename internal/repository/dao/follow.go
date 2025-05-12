@@ -8,11 +8,11 @@ import (
 	"gorm.io/gorm"
 )
 
-// FollowRelation 关注关系表
+// FollowRelation table for follow relationships
 type FollowRelation struct {
 	ID int64 `gorm:"primaryKey,autoIncrement,column:id"`
 
-	// 在这里建一个联合唯一索引
+	// Create a composite unique index here
 	Follower int64 `gorm:"type:int(11);not null;uniqueIndex:follower_followee"`
 	Followee int64 `gorm:"type:int(11);not null;uniqueIndex:follower_followee"`
 
@@ -22,13 +22,13 @@ type FollowRelation struct {
 	UpdatedAt int64
 }
 
-// FollowStatistics 关注统计表
+// FollowStatistics table for follow statistics
 type FollowStatistics struct {
 	ID  int64 `gorm:"primaryKey,autoIncrement,column:id"`
 	Uid int64 `gorm:"unique"`
-	// 有多少粉丝
+	// Number of followers
 	Followers int64
-	// 关注了多少人
+	// Number of people followed
 	Followees int64
 
 	UpdatedAt int64
@@ -42,32 +42,32 @@ const (
 )
 
 type FollowRelationDAO interface {
-	// FindFolloweeList 获取某人的关注列表
+	// FindFolloweeList gets the list of people someone is following
 	FindFolloweeList(ctx context.Context, follower, offset, limit int64) ([]FollowRelation, error)
-	// FindFollowerList 获取某人的粉丝列表
+	// FindFollowerList gets the list of someone's followers
 	FindFollowerList(ctx context.Context, followee, offset, limit int64) ([]FollowRelation, error)
-	// FindFollowRelation 查询关注关系
+	// FindFollowRelation queries a follow relationship
 	FindFollowRelation(ctx context.Context, follower int64, followee int64) (FollowRelation, error)
-	// CreateFollowRelation 创建关注关系
+	// CreateFollowRelation creates a follow relationship
 	CreateFollowRelation(ctx context.Context, fr FollowRelation) error
-	// UpdateStatus 更新关注状态
+	// UpdateStatus updates the follow status
 	UpdateStatus(ctx context.Context, followee int64, follower int64, status uint8) error
-	// CountFollowers 统计粉丝数量
+	// CountFollowers counts the number of followers
 	CountFollowers(ctx context.Context, uid int64) (int64, error)
-	// CountFollowees 统计关注数量
+	// CountFollowees counts the number of people someone is following
 	CountFollowees(ctx context.Context, uid int64) (int64, error)
-	// UpsertStatistics 更新或插入统计数据
+	// UpsertStatistics updates or inserts statistics data
 	UpsertStatistics(ctx context.Context, uid int64, followers int64, followees int64) error
-	// FindStatistics 查询统计数据
+	// FindStatistics queries statistics data
 	FindStatistics(ctx context.Context, uid int64) (FollowStatistics, error)
 }
 
-// GORMFollowRelationDAO 关注关系DAO的GORM实现
+// GORMFollowRelationDAO GORM implementation of FollowRelationDAO
 type GORMFollowRelationDAO struct {
 	db *gorm.DB
 }
 
-// NewFollowRelationDAO 创建FollowRelationDAO实例
+// NewFollowRelationDAO creates a FollowRelationDAO instance
 func NewFollowRelationDAO(db *gorm.DB) FollowRelationDAO {
 	return &GORMFollowRelationDAO{
 		db: db,
@@ -135,7 +135,7 @@ func (dao *GORMFollowRelationDAO) UpsertStatistics(ctx context.Context, uid int6
 
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				// 记录不存在，创建新记录
+				// Record does not exist, create a new record
 				stats = FollowStatistics{
 					Uid:       uid,
 					Followers: followers,
@@ -148,7 +148,7 @@ func (dao *GORMFollowRelationDAO) UpsertStatistics(ctx context.Context, uid int6
 			return err
 		}
 
-		// 记录存在，更新
+		// Record exists, update
 		stats.Followers = followers
 		stats.Followees = followees
 		stats.UpdatedAt = now

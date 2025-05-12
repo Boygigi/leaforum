@@ -11,26 +11,26 @@ import (
 	"github.com/inannan423/leaforum/internal/service"
 )
 
-// Result 是统一响应结构
+// Result is the unified response structure
 type Result struct {
 	Code int         `json:"code"`
 	Msg  string      `json:"msg,omitempty"`
 	Data interface{} `json:"data,omitempty"`
 }
 
-// CommentHandler 评论处理器
+// CommentHandler is the comment handler
 type CommentHandler struct {
 	svc service.CommentService
 }
 
-// NewCommentHandler 创建评论处理器
+// NewCommentHandler creates a comment handler
 func NewCommentHandler(svc service.CommentService) *CommentHandler {
 	return &CommentHandler{
 		svc: svc,
 	}
 }
 
-// RegisterRoutes 注册路由
+// RegisterRoutes registers routes
 func (h *CommentHandler) RegisterRoutes(server *gin.Engine) {
 	g := server.Group("/comments")
 	g.POST("", h.CreateComment)
@@ -40,32 +40,32 @@ func (h *CommentHandler) RegisterRoutes(server *gin.Engine) {
 	g.GET("/hot/articles/:articleId", h.GetHotComments)
 }
 
-// CreateCommentReq 创建评论请求
+// CreateCommentReq is the request for creating a comment
 type CreateCommentReq struct {
 	Content  string `json:"content" binding:"required"`
-	ParentID int64  `json:"parent_id"` // 可选，父评论ID，0表示根评论
+	ParentID int64  `json:"parent_id"` // Optional, parent comment ID, 0 means root comment
 	Biz      string `json:"biz" binding:"required"`
 	BizID    int64  `json:"biz_id" binding:"required"`
 }
 
-// CreateComment 创建评论
+// CreateComment creates a comment
 func (h *CommentHandler) CreateComment(ctx *gin.Context) {
-	// 获取当前用户
+	// Get current user
 	claims := ctx.MustGet("claims").(*UserClaims)
 
 	var req CreateCommentReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		ctx.JSON(http.StatusBadRequest, Result{
 			Code: 400,
-			Msg:  "参数错误",
+			Msg:  "invalid parameters",
 		})
 		return
 	}
 
-	// 获取用户信息
-	userName := "用户" + strconv.FormatInt(claims.UserID, 10) // 简单处理，实际中应该从用户服务获取
+	// Get user information
+	userName := "User" + strconv.FormatInt(claims.UserID, 10) // Simple handling, should get from user service in practice
 
-	// 构造领域模型
+	// Construct domain model
 	comment := domain.Comment{
 		Content:   req.Content,
 		UserID:    claims.UserID,
@@ -77,26 +77,26 @@ func (h *CommentHandler) CreateComment(ctx *gin.Context) {
 		UpdatedAt: time.Now(),
 	}
 
-	// 创建评论
+	// Create comment
 	id, err := h.svc.CreateComment(ctx, comment)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidComment) {
 			ctx.JSON(http.StatusBadRequest, Result{
 				Code: 400,
-				Msg:  "评论内容不能为空",
+				Msg:  "comment content cannot be empty",
 			})
 			return
 		}
 		if errors.Is(err, service.ErrCommentNotFound) {
 			ctx.JSON(http.StatusBadRequest, Result{
 				Code: 400,
-				Msg:  "父评论不存在",
+				Msg:  "parent comment not found",
 			})
 			return
 		}
 		ctx.JSON(http.StatusInternalServerError, Result{
 			Code: 500,
-			Msg:  "系统错误",
+			Msg:  "internal server error",
 		})
 		return
 	}
@@ -106,12 +106,12 @@ func (h *CommentHandler) CreateComment(ctx *gin.Context) {
 	})
 }
 
-// DeleteComment 删除评论
+// DeleteComment deletes a comment
 func (h *CommentHandler) DeleteComment(ctx *gin.Context) {
-	// 获取当前用户
+	// Get current user
 	claims := ctx.MustGet("claims").(*UserClaims)
 
-	// 获取评论ID
+	// Get comment ID
 	idStr := ctx.Param("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
@@ -122,7 +122,7 @@ func (h *CommentHandler) DeleteComment(ctx *gin.Context) {
 		return
 	}
 
-	// 删除评论
+	// Delete comment
 	err = h.svc.DeleteComment(ctx, id, claims.UserID)
 	if err != nil {
 		if errors.Is(err, service.ErrCommentNotFound) {
@@ -144,7 +144,7 @@ func (h *CommentHandler) DeleteComment(ctx *gin.Context) {
 	})
 }
 
-// CommentResp 评论响应
+// CommentResp is the comment response
 type CommentResp struct {
 	ID        int64         `json:"id"`
 	Content   string        `json:"content"`
@@ -156,9 +156,9 @@ type CommentResp struct {
 	Children  []CommentResp `json:"children,omitempty"`
 }
 
-// GetArticleComments 获取文章评论
+// GetArticleComments gets article comments
 func (h *CommentHandler) GetArticleComments(ctx *gin.Context) {
-	// 获取文章ID
+	// Get article ID
 	articleIdStr := ctx.Param("articleId")
 	articleId, err := strconv.ParseInt(articleIdStr, 10, 64)
 	if err != nil {
@@ -169,7 +169,7 @@ func (h *CommentHandler) GetArticleComments(ctx *gin.Context) {
 		return
 	}
 
-	// 获取分页参数
+	// Get pagination parameters
 	minIDStr := ctx.Query("min_id")
 	var minID int64 = 0
 	if minIDStr != "" {
@@ -197,17 +197,17 @@ func (h *CommentHandler) GetArticleComments(ctx *gin.Context) {
 		limit = int(limit64)
 	}
 
-	// 获取评论列表
+	// Get comment list
 	comments, err := h.svc.GetComments(ctx, "article", articleId, minID, limit)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, Result{
 			Code: 500,
-			Msg:  "系统错误",
+			Msg:  "internal server error",
 		})
 		return
 	}
 
-	// 转换为响应格式
+	// Convert to response format
 	resp := make([]CommentResp, 0, len(comments))
 	for _, comment := range comments {
 		commentResp := CommentResp{
@@ -220,7 +220,7 @@ func (h *CommentHandler) GetArticleComments(ctx *gin.Context) {
 			CreatedAt: comment.CreatedAt.Unix(),
 		}
 
-		// 处理子评论
+		// Handle child comments
 		if len(comment.Children) > 0 {
 			children := make([]CommentResp, 0, len(comment.Children))
 			for _, child := range comment.Children {
@@ -245,9 +245,9 @@ func (h *CommentHandler) GetArticleComments(ctx *gin.Context) {
 	})
 }
 
-// GetChildrenComments 获取子评论
+// GetChildrenComments gets child comments
 func (h *CommentHandler) GetChildrenComments(ctx *gin.Context) {
-	// 获取评论ID
+	// Get comment ID
 	idStr := ctx.Param("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
@@ -258,7 +258,7 @@ func (h *CommentHandler) GetChildrenComments(ctx *gin.Context) {
 		return
 	}
 
-	// 获取分页参数
+	// Get pagination parameters
 	minIDStr := ctx.Query("min_id")
 	var minID int64 = 0
 	if minIDStr != "" {
@@ -286,7 +286,7 @@ func (h *CommentHandler) GetChildrenComments(ctx *gin.Context) {
 		limit = int(limit64)
 	}
 
-	// 获取子评论列表
+	// Get child comment list
 	comments, err := h.svc.GetChildrenComments(ctx, id, minID, limit)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, Result{
@@ -296,7 +296,7 @@ func (h *CommentHandler) GetChildrenComments(ctx *gin.Context) {
 		return
 	}
 
-	// 转换为响应格式
+	// Convert to response format
 	resp := make([]CommentResp, 0, len(comments))
 	for _, comment := range comments {
 		resp = append(resp, CommentResp{
@@ -315,9 +315,9 @@ func (h *CommentHandler) GetChildrenComments(ctx *gin.Context) {
 	})
 }
 
-// GetHotComments 获取热门评论
+// GetHotComments gets hot comments
 func (h *CommentHandler) GetHotComments(ctx *gin.Context) {
-	// 获取文章ID
+	// Get article ID
 	articleIdStr := ctx.Param("articleId")
 	articleId, err := strconv.ParseInt(articleIdStr, 10, 64)
 	if err != nil {
@@ -328,7 +328,7 @@ func (h *CommentHandler) GetHotComments(ctx *gin.Context) {
 		return
 	}
 
-	// 获取热门评论
+	// Get hot comments
 	comments, err := h.svc.GetHotComments(ctx, "article", articleId, 3)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, Result{
@@ -338,7 +338,7 @@ func (h *CommentHandler) GetHotComments(ctx *gin.Context) {
 		return
 	}
 
-	// 转换为响应格式
+	// Convert to response format
 	resp := make([]CommentResp, 0, len(comments))
 	for _, comment := range comments {
 		commentResp := CommentResp{
@@ -351,7 +351,7 @@ func (h *CommentHandler) GetHotComments(ctx *gin.Context) {
 			CreatedAt: comment.CreatedAt.Unix(),
 		}
 
-		// 处理子评论
+		// Handle child comments
 		if len(comment.Children) > 0 {
 			children := make([]CommentResp, 0, len(comment.Children))
 			for _, child := range comment.Children {

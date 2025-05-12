@@ -7,31 +7,31 @@ import (
 	"github.com/inannan423/leaforum/pkg/elasticsearch"
 )
 
-// SearchService 搜索服务接口
+// SearchService defines the search service interface
 type SearchService interface {
-	// SearchUsers 搜索用户
+	// SearchUsers searches users
 	SearchUsers(ctx context.Context, query string, page, pageSize int) ([]domain.User, int64, error)
-	// SearchArticles 搜索文章
+	// SearchArticles searches articles
 	SearchArticles(ctx context.Context, query string, page, pageSize int) ([]elasticsearch.ArticleSearchResult, int64, error)
-	// SearchArticlesByAuthor 按作者搜索文章
+	// SearchArticlesByAuthor searches articles by author
 	SearchArticlesByAuthor(ctx context.Context, query string, authorID int64, page, pageSize int) ([]elasticsearch.ArticleSearchResult, int64, error)
-	// IndexUser 索引用户
+	// IndexUser indexes a user
 	IndexUser(ctx context.Context, user domain.User) error
-	// IndexArticle 索引文章
+	// IndexArticle indexes an article
 	IndexArticle(ctx context.Context, article domain.Article) error
-	// DeleteUserIndex 删除用户索引
+	// DeleteUserIndex deletes a user index
 	DeleteUserIndex(ctx context.Context, userID int64) error
-	// DeleteArticleIndex 删除文章索引
+	// DeleteArticleIndex deletes an article index
 	DeleteArticleIndex(ctx context.Context, articleID int64) error
 }
 
-// searchService 搜索服务实现
+// searchService is the implementation of the search service
 type searchService struct {
 	userSearchService    *elasticsearch.UserSearchService
 	articleSearchService *elasticsearch.ArticleSearchService
 }
 
-// NewSearchService 创建搜索服务
+// NewSearchService creates a new search service
 func NewSearchService(
 	userSearchService *elasticsearch.UserSearchService,
 	articleSearchService *elasticsearch.ArticleSearchService,
@@ -42,7 +42,7 @@ func NewSearchService(
 	}
 }
 
-// SearchUsers 搜索用户
+// SearchUsers searches users
 func (s *searchService) SearchUsers(ctx context.Context, query string, page, pageSize int) ([]domain.User, int64, error) {
 	from := (page - 1) * pageSize
 	result, err := s.userSearchService.Search(ctx, query, from, pageSize)
@@ -53,7 +53,7 @@ func (s *searchService) SearchUsers(ctx context.Context, query string, page, pag
 	return s.userSearchService.ProcessSearchResult(result)
 }
 
-// SearchArticles 搜索文章
+// SearchArticles searches articles
 func (s *searchService) SearchArticles(ctx context.Context, query string, page, pageSize int) ([]elasticsearch.ArticleSearchResult, int64, error) {
 	from := (page - 1) * pageSize
 	result, err := s.articleSearchService.Search(ctx, query, from, pageSize)
@@ -64,7 +64,7 @@ func (s *searchService) SearchArticles(ctx context.Context, query string, page, 
 	return s.articleSearchService.ProcessSearchResult(result)
 }
 
-// SearchArticlesByAuthor 按作者搜索文章
+// SearchArticlesByAuthor searches articles by author
 func (s *searchService) SearchArticlesByAuthor(ctx context.Context, query string, authorID int64, page, pageSize int) ([]elasticsearch.ArticleSearchResult, int64, error) {
 	from := (page - 1) * pageSize
 	result, err := s.articleSearchService.SearchByAuthor(ctx, query, authorID, from, pageSize)
@@ -75,22 +75,22 @@ func (s *searchService) SearchArticlesByAuthor(ctx context.Context, query string
 	return s.articleSearchService.ProcessSearchResult(result)
 }
 
-// IndexUser 索引用户
+// IndexUser indexes a user
 func (s *searchService) IndexUser(ctx context.Context, user domain.User) error {
 	return s.userSearchService.IndexUser(ctx, user)
 }
 
-// IndexArticle 索引文章
+// IndexArticle indexes an article
 func (s *searchService) IndexArticle(ctx context.Context, article domain.Article) error {
 	return s.articleSearchService.IndexArticle(ctx, article)
 }
 
-// DeleteUserIndex 删除用户索引
+// DeleteUserIndex deletes a user index
 func (s *searchService) DeleteUserIndex(ctx context.Context, userID int64) error {
 	return s.userSearchService.DeleteUser(ctx, userID)
 }
 
-// DeleteArticleIndex 删除文章索引
+// DeleteArticleIndex deletes an article index
 func (s *searchService) DeleteArticleIndex(ctx context.Context, articleID int64) error {
 	return s.articleSearchService.DeleteArticle(ctx, articleID)
 }

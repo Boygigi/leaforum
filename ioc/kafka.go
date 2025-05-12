@@ -35,12 +35,10 @@ func NewSyncProducer(client sarama.Client) sarama.SyncProducer {
 	return res
 }
 
-// Consumer 接口定义
 type Consumer interface {
 	Start(ctx context.Context) error
 }
 
-// NewConsumers 返回所有的消费者列表
 func NewConsumers(articleConsumer articleEvents.Consumer, feedConsumer feedEvents.Consumer) []Consumer {
 	return []Consumer{
 		articleConsumer,

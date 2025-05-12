@@ -10,11 +10,11 @@ import (
 )
 
 const (
-	// ArticleIndexName 文章索引名称
+	// ArticleIndexName name of the article index
 	ArticleIndexName = "articles"
 )
 
-// ArticleDocument 文章索引文档
+// ArticleDocument document structure for article indexing
 type ArticleDocument struct {
 	ID         string    `json:"id"`
 	Title      string    `json:"title"`
@@ -27,17 +27,17 @@ type ArticleDocument struct {
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
-// GetID 获取唯一标识符
+// GetID returns the unique identifier
 func (a *ArticleDocument) GetID() string {
 	return a.ID
 }
 
-// GetIndexName 获取索引名称
+// GetIndexName returns the index name
 func (a *ArticleDocument) GetIndexName() string {
 	return ArticleIndexName
 }
 
-// ToIndexDoc 转换为索引文档
+// ToIndexDoc converts to an indexable document
 func (a *ArticleDocument) ToIndexDoc() map[string]interface{} {
 	return map[string]interface{}{
 		"id":          a.ID,
@@ -52,7 +52,7 @@ func (a *ArticleDocument) ToIndexDoc() map[string]interface{} {
 	}
 }
 
-// FromDomain 从领域模型转换
+// FromDomain converts from domain model
 func (a *ArticleDocument) FromDomain(article domain.Article) {
 	a.ID = strconv.FormatInt(article.ID, 10)
 	a.Title = article.Title
@@ -65,7 +65,7 @@ func (a *ArticleDocument) FromDomain(article domain.Article) {
 	a.UpdatedAt = article.UpdatedAt
 }
 
-// ArticleIndexMapping 文章索引映射
+// ArticleIndexMapping mapping configuration for article index
 var ArticleIndexMapping = map[string]interface{}{
 	"mappings": map[string]interface{}{
 		"properties": map[string]interface{}{
@@ -116,38 +116,38 @@ var ArticleIndexMapping = map[string]interface{}{
 	},
 }
 
-// ArticleSearchable 文章搜索实现
+// ArticleSearchable implementation for article search functionality
 type ArticleSearchable struct {
-	// 可以添加搜索过滤条件
+	// Additional search filter options
 	onlyPublished bool
 	authorID      int64
 }
 
-// NewArticleSearchable 创建文章搜索
+// NewArticleSearchable creates a new article search instance
 func NewArticleSearchable() *ArticleSearchable {
 	return &ArticleSearchable{
-		onlyPublished: true, // 默认只搜索已发布的文章
+		onlyPublished: true, // Default to only search published articles
 	}
 }
 
-// WithAuthorFilter 添加作者过滤
+// WithAuthorFilter adds author filtering
 func (s *ArticleSearchable) WithAuthorFilter(authorID int64) *ArticleSearchable {
 	s.authorID = authorID
 	return s
 }
 
-// WithStatusFilter 设置是否只搜索已发布的文章
+// WithStatusFilter sets whether to only search published articles
 func (s *ArticleSearchable) WithStatusFilter(onlyPublished bool) *ArticleSearchable {
 	s.onlyPublished = onlyPublished
 	return s
 }
 
-// BuildSearchRequest 构建搜索请求
+// BuildSearchRequest constructs the search request
 func (s *ArticleSearchable) BuildSearchRequest(query string, from, size int) map[string]interface{} {
-	// 构建过滤条件
+	// Build filter conditions
 	filters := make([]map[string]interface{}, 0)
 
-	// 只搜索已发布的文章
+	// Only search published articles
 	if s.onlyPublished {
 		filters = append(filters, map[string]interface{}{
 			"term": map[string]interface{}{
@@ -156,7 +156,7 @@ func (s *ArticleSearchable) BuildSearchRequest(query string, from, size int) map
 		})
 	}
 
-	// 按作者过滤
+	// Filter by author
 	if s.authorID > 0 {
 		filters = append(filters, map[string]interface{}{
 			"term": map[string]interface{}{
@@ -165,7 +165,7 @@ func (s *ArticleSearchable) BuildSearchRequest(query string, from, size int) map
 		})
 	}
 
-	// 构建搜索条件
+	// Build search query
 	searchQuery := map[string]interface{}{
 		"bool": map[string]interface{}{
 			"must": map[string]interface{}{
@@ -178,7 +178,7 @@ func (s *ArticleSearchable) BuildSearchRequest(query string, from, size int) map
 		},
 	}
 
-	// 添加过滤条件
+	// Add filter conditions
 	if len(filters) > 0 {
 		searchQuery["bool"].(map[string]interface{})["filter"] = filters
 	}
@@ -213,18 +213,18 @@ func (s *ArticleSearchable) BuildSearchRequest(query string, from, size int) map
 	}
 }
 
-// GetIndexName 获取索引名称
+// GetIndexName returns the index name
 func (s *ArticleSearchable) GetIndexName() string {
 	return ArticleIndexName
 }
 
-// ArticleSearchService 文章搜索服务
+// ArticleSearchService service for article search operations
 type ArticleSearchService struct {
 	indexService  IndexService
 	searchService SearchService
 }
 
-// NewArticleSearchService 创建文章搜索服务
+// NewArticleSearchService creates a new article search service
 func NewArticleSearchService(indexService IndexService, searchService SearchService) *ArticleSearchService {
 	return &ArticleSearchService{
 		indexService:  indexService,
@@ -232,14 +232,14 @@ func NewArticleSearchService(indexService IndexService, searchService SearchServ
 	}
 }
 
-// IndexArticle 索引文章
+// IndexArticle indexes a single article
 func (s *ArticleSearchService) IndexArticle(ctx context.Context, article domain.Article) error {
 	doc := &ArticleDocument{}
 	doc.FromDomain(article)
 	return s.indexService.Index(ctx, doc)
 }
 
-// BulkIndexArticles 批量索引文章
+// BulkIndexArticles indexes multiple articles in batch
 func (s *ArticleSearchService) BulkIndexArticles(ctx context.Context, articles []domain.Article) error {
 	if len(articles) == 0 {
 		return nil
@@ -255,56 +255,56 @@ func (s *ArticleSearchService) BulkIndexArticles(ctx context.Context, articles [
 	return s.indexService.BulkIndex(ctx, docs)
 }
 
-// DeleteArticle 删除文章索引
+// DeleteArticle removes an article from the index
 func (s *ArticleSearchService) DeleteArticle(ctx context.Context, articleID int64) error {
 	return s.indexService.Delete(ctx, ArticleIndexName, strconv.FormatInt(articleID, 10))
 }
 
-// Search 搜索文章
+// Search performs a search for articles
 func (s *ArticleSearchService) Search(ctx context.Context, query string, from, size int) (map[string]interface{}, error) {
 	searchable := NewArticleSearchable()
 	return s.searchService.Search(ctx, searchable, query, from, size)
 }
 
-// SearchByAuthor 按作者搜索文章
+// SearchByAuthor searches for articles by a specific author
 func (s *ArticleSearchService) SearchByAuthor(ctx context.Context, query string, authorID int64, from, size int) (map[string]interface{}, error) {
 	searchable := NewArticleSearchable().WithAuthorFilter(authorID)
 	return s.searchService.Search(ctx, searchable, query, from, size)
 }
 
-// SearchWithAllStatus 搜索所有状态的文章（包括草稿和私有）
+// SearchWithAllStatus searches for articles in all statuses (including drafts and private)
 func (s *ArticleSearchService) SearchWithAllStatus(ctx context.Context, query string, from, size int) (map[string]interface{}, error) {
 	searchable := NewArticleSearchable().WithStatusFilter(false)
 	return s.searchService.Search(ctx, searchable, query, from, size)
 }
 
-// ArticleSearchResult 文章搜索结果
+// ArticleSearchResult represents a search result for articles
 type ArticleSearchResult struct {
-	// ID 文章ID
+	// ID of the article
 	ID int64 `json:"id"`
-	// Title 标题
+	// Title of the article
 	Title string `json:"title"`
-	// Abstract 摘要
+	// Abstract summary of the article
 	Abstract string `json:"abstract"`
-	// Author 作者
+	// Author of the article
 	Author domain.Author `json:"author"`
-	// Status 状态
+	// Status of the article
 	Status domain.ArticleStatus `json:"status"`
-	// CreatedAt 创建时间
+	// CreatedAt creation timestamp
 	CreatedAt time.Time `json:"created_at"`
-	// UpdatedAt 更新时间
+	// UpdatedAt last update timestamp
 	UpdatedAt time.Time `json:"updated_at"`
-	// Highlights 高亮片段
+	// Highlights search highlighting fragments
 	Highlights map[string][]string `json:"highlights"`
 }
 
-// ProcessSearchResult 处理搜索结果
+// ProcessSearchResult processes the search results into a structured format
 func (s *ArticleSearchService) ProcessSearchResult(result map[string]interface{}) ([]ArticleSearchResult, int64, error) {
-	// 解析总数
+	// Parse total count
 	hits := result["hits"].(map[string]interface{})
 	total := hits["total"].(map[string]interface{})["value"].(float64)
 
-	// 解析结果
+	// Parse results
 	hitsList := hits["hits"].([]interface{})
 	articles := make([]ArticleSearchResult, 0, len(hitsList))
 
@@ -328,7 +328,7 @@ func (s *ArticleSearchService) ProcessSearchResult(result map[string]interface{}
 			status = domain.ArticleStatus(uint8(statusValue))
 		}
 
-		// 解析高亮结果
+		// Parse highlighting results
 		highlights := make(map[string][]string)
 		if highlightMap, ok := hitMap["highlight"].(map[string]interface{}); ok {
 			for field, fragments := range highlightMap {
@@ -344,7 +344,7 @@ func (s *ArticleSearchService) ProcessSearchResult(result map[string]interface{}
 			}
 		}
 
-		// 创建搜索结果
+		// Create search result
 		article := ArticleSearchResult{
 			ID:       id,
 			Title:    source["title"].(string),
@@ -357,7 +357,7 @@ func (s *ArticleSearchService) ProcessSearchResult(result map[string]interface{}
 			Highlights: highlights,
 		}
 
-		// 解析时间
+		// Parse timestamps
 		if createdAtStr, ok := source["created_at"].(string); ok {
 			if t, err := time.Parse(time.RFC3339, createdAtStr); err == nil {
 				article.CreatedAt = t
@@ -376,7 +376,7 @@ func (s *ArticleSearchService) ProcessSearchResult(result map[string]interface{}
 	return articles, int64(total), nil
 }
 
-// EnsureIndex 确保索引存在
+// EnsureIndex ensures the article index exists, creating it if necessary
 func (s *ArticleSearchService) EnsureIndex(ctx context.Context) error {
 	exists, err := s.indexService.IndexExists(ctx, ArticleIndexName)
 	if err != nil {

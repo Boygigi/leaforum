@@ -96,7 +96,7 @@ func (a *ArticleService) Publish(ctx context.Context, article domain.Article) (i
 		}
 	}
 
-	// 发送 Feed 事件
+	// Send article published event
 	if a.feedProd != nil {
 		go func() {
 			feedErr := a.feedProd.ProduceArticlePublishedEvent(ctx, article.Author.ID, id, article.Title)

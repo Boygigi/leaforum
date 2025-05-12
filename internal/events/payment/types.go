@@ -5,7 +5,7 @@ type PaymentEvent struct {
 	Status     uint8
 }
 
-// Topic 函数返回事件的主题
+// Topic returns the topic name for the payment event.
 func (PaymentEvent) Topic() string {
 	return "payment_event"
 }

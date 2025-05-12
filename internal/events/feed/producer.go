@@ -24,12 +24,12 @@ const (
 	EventTypeUserFollowed     = "user_followed"
 )
 
-// Producer 定义 Feed 事件生产者接口
+// Producer defines the Feed event producer interface
 type Producer interface {
-	// ProduceFeedEvent 发布一个 Feed 事件
+	// ProduceFeedEvent publishes a Feed event
 	ProduceFeedEvent(ctx context.Context, event domain.FeedEvent) error
 
-	// 便捷方法，用于常见的事件类型
+	// Convenience methods for common event types
 	ProduceArticlePublishedEvent(ctx context.Context, userID, articleID int64, title string) error
 	ProduceArticleLikedEvent(ctx context.Context, userID, articleID, authorID int64) error
 	ProduceUserFollowedEvent(ctx context.Context, followerID, followeeID int64) error
@@ -37,13 +37,13 @@ type Producer interface {
 	ProduceArticleCollectedEvent(ctx context.Context, userID, articleID, authorID int64) error
 }
 
-// KafkaProducer 基于 Kafka 实现的 Producer
+// KafkaProducer is a Kafka-based implementation of Producer
 type KafkaProducer struct {
 	producer sarama.SyncProducer
-	repo     repository.FeedRepository // 用于将事件保存到数据库
+	repo     repository.FeedRepository // Used to save events to the database
 }
 
-// NewKafkaProducer 创建一个新的 KafkaProducer
+// NewKafkaProducer creates a new KafkaProducer
 func NewKafkaProducer(producer sarama.SyncProducer, repo repository.FeedRepository) Producer {
 	return &KafkaProducer{
 		producer: producer,
@@ -51,35 +51,35 @@ func NewKafkaProducer(producer sarama.SyncProducer, repo repository.FeedReposito
 	}
 }
 
-// ProduceFeedEvent 发布一个 Feed 事件
+// ProduceFeedEvent publishes a Feed event
 func (p *KafkaProducer) ProduceFeedEvent(ctx context.Context, event domain.FeedEvent) error {
-	log.Printf("📤 开始生产 Feed 事件: 类型=%s, 用户ID=%d", event.EventType, event.UserID)
+	log.Printf("Starting to produce Feed event: Type=%s, UserID=%d", event.EventType, event.UserID)
 
-	// 设置创建时间
+	// Set creation time
 	if event.CreatedAt.IsZero() {
 		event.CreatedAt = time.Now()
 	}
 
-	// 先将事件保存到数据库
+	// First, save the event to the database
 	eventID, err := p.repo.AddFeedEvent(ctx, event)
 	if err != nil {
-		log.Printf("❌ Feed 事件保存到数据库失败: %v", err)
+		log.Printf("Failed to save Feed event to database: %v", err)
 		return err
 	}
 
-	log.Printf("✅ Feed 事件已保存到数据库: ID=%d", eventID)
+	log.Printf("Feed event saved to database: ID=%d", eventID)
 
-	// 设置事件 ID
+	// Set event ID
 	event.ID = eventID
 
-	// 序列化事件
+	// Serialize event
 	value, err := json.Marshal(event)
 	if err != nil {
-		log.Printf("❌ Feed 事件序列化失败: %v", err)
+		log.Printf("Failed to serialize Feed event: %v", err)
 		return err
 	}
 
-	// 发送到 Kafka
+	// Send to Kafka
 	partition, offset, err := p.producer.SendMessage(&sarama.ProducerMessage{
 		Topic: FeedTopic,
 		Key:   sarama.StringEncoder(event.EventType),
@@ -87,19 +87,19 @@ func (p *KafkaProducer) ProduceFeedEvent(ctx context.Context, event domain.FeedE
 	})
 
 	if err != nil {
-		log.Printf("❌ Feed 事件发送到 Kafka 失败: %v", err)
+		log.Printf("Failed to send Feed event to Kafka: %v", err)
 		return err
 	}
 
-	log.Printf("✅ Feed 事件成功发送到 Kafka: 类型=%s, ID=%d, 分区=%d, 偏移=%d",
+	log.Printf("Feed event successfully sent to Kafka: Type=%s, ID=%d, Partition=%d, Offset=%d",
 		event.EventType, eventID, partition, offset)
 
 	return err
 }
 
-// ProduceArticlePublishedEvent 发布文章发布事件
+// ProduceArticlePublishedEvent publishes an article published event
 func (p *KafkaProducer) ProduceArticlePublishedEvent(ctx context.Context, userID, articleID int64, title string) error {
-	log.Printf("📝 生产文章发布事件: 用户ID=%d, 文章ID=%d, 标题=%s", userID, articleID, title)
+	log.Printf("Producing article published event: UserID=%d, ArticleID=%d, Title=%s", userID, articleID, title)
 
 	event := domain.FeedEvent{
 		UserID:    userID,
@@ -115,9 +115,9 @@ func (p *KafkaProducer) ProduceArticlePublishedEvent(ctx context.Context, userID
 	return p.ProduceFeedEvent(ctx, event)
 }
 
-// ProduceArticleLikedEvent 发布文章点赞事件
+// ProduceArticleLikedEvent publishes an article liked event
 func (p *KafkaProducer) ProduceArticleLikedEvent(ctx context.Context, userID, articleID, authorID int64) error {
-	log.Printf("👍 生产文章点赞事件: 点赞用户ID=%d, 文章ID=%d, 作者ID=%d", userID, articleID, authorID)
+	log.Printf("Producing article liked event: LikerUserID=%d, ArticleID=%d, AuthorID=%d", userID, articleID, authorID)
 
 	event := domain.FeedEvent{
 		UserID:    userID,
@@ -133,9 +133,9 @@ func (p *KafkaProducer) ProduceArticleLikedEvent(ctx context.Context, userID, ar
 	return p.ProduceFeedEvent(ctx, event)
 }
 
-// ProduceUserFollowedEvent 发布用户关注事件
+// ProduceUserFollowedEvent publishes a user followed event
 func (p *KafkaProducer) ProduceUserFollowedEvent(ctx context.Context, followerID, followeeID int64) error {
-	log.Printf("👥 生产用户关注事件: 关注者ID=%d, 被关注者ID=%d", followerID, followeeID)
+	log.Printf("Producing user followed event: FollowerID=%d, FolloweeID=%d", followerID, followeeID)
 
 	event := domain.FeedEvent{
 		UserID:    followerID,
@@ -150,9 +150,9 @@ func (p *KafkaProducer) ProduceUserFollowedEvent(ctx context.Context, followerID
 	return p.ProduceFeedEvent(ctx, event)
 }
 
-// ProduceArticleCommentedEvent 发布文章评论事件
+// ProduceArticleCommentedEvent publishes an article commented event
 func (p *KafkaProducer) ProduceArticleCommentedEvent(ctx context.Context, userID, articleID, authorID, commentID int64, commentContent string) error {
-	log.Printf("💬 生产文章评论事件: 评论用户ID=%d, 文章ID=%d, 作者ID=%d, 评论ID=%d",
+	log.Printf("Producing article commented event: CommenterUserID=%d, ArticleID=%d, AuthorID=%d, CommentID=%d",
 		userID, articleID, authorID, commentID)
 
 	event := domain.FeedEvent{
@@ -171,9 +171,9 @@ func (p *KafkaProducer) ProduceArticleCommentedEvent(ctx context.Context, userID
 	return p.ProduceFeedEvent(ctx, event)
 }
 
-// ProduceArticleCollectedEvent 发布文章收藏事件
+// ProduceArticleCollectedEvent publishes an article collected event
 func (p *KafkaProducer) ProduceArticleCollectedEvent(ctx context.Context, userID, articleID, authorID int64) error {
-	log.Printf("⭐ 生产文章收藏事件: 收藏用户ID=%d, 文章ID=%d, 作者ID=%d", userID, articleID, authorID)
+	log.Printf("Producing article collected event: CollectorUserID=%d, ArticleID=%d, AuthorID=%d", userID, articleID, authorID)
 
 	event := domain.FeedEvent{
 		UserID:    userID,
