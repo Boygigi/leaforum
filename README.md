@@ -113,7 +113,3 @@ See `k8s/guide.md` for detailed deployment instructions.
 ├── script/              # Scripts for setup and maintenance
 └── k8s/                 # Kubernetes deployment configurations
 ```
-
-## License
-
-[MIT License](LICENSE)
