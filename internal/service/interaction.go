@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/inannan423/leaforum/internal/domain"
+	feedevents "github.com/inannan423/leaforum/internal/events/feed"
 	"github.com/inannan423/leaforum/internal/repository"
 	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
@@ -23,13 +26,21 @@ type InteractionServiceInterface interface {
 }
 
 type InteractionService struct {
-	repo repository.InteractionRepositoryInterface
+	repo       repository.InteractionRepositoryInterface
+	feedProd   feedevents.Producer
+	articleSvc ArticleServiceInterface
 }
 
 // NewInteractionService creates a new InteractionService
-func NewInteractionService(repo repository.InteractionRepositoryInterface) InteractionServiceInterface {
+func NewInteractionService(
+	repo repository.InteractionRepositoryInterface,
+	feedProd feedevents.Producer,
+	articleSvc ArticleServiceInterface,
+) InteractionServiceInterface {
 	return &InteractionService{
-		repo: repo,
+		repo:       repo,
+		feedProd:   feedProd,
+		articleSvc: articleSvc,
 	}
 }
 
@@ -52,7 +63,37 @@ func (s *InteractionService) Like(ctx context.Context, biz string, bizId, uid in
 	}
 
 	// User hasn't liked yet, so add the like
-	return s.repo.IncrLikeCount(ctx, biz, bizId, uid)
+	err = s.repo.IncrLikeCount(ctx, biz, bizId, uid)
+	if err != nil {
+		return err
+	}
+
+	// 发送Feed事件（仅对文章点赞发送）
+	if biz == "article" && s.feedProd != nil {
+		// 获取文章作者ID
+		var authorID int64
+
+		// 从文章服务获取文章信息
+		article, err := s.articleSvc.FindPublicArticleById(ctx, bizId, uid)
+		if err != nil {
+			// 仅记录错误日志，不影响主流程
+			fmt.Printf("获取文章信息失败: %v\n", err)
+		} else {
+			authorID = article.Author.ID
+		}
+
+		// 异步发送Feed事件，避免阻塞主流程
+		go func(aid int64) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			if err := s.feedProd.ProduceArticleLikedEvent(ctx, uid, bizId, aid); err != nil {
+				// 记录错误日志，但不影响主流程
+				fmt.Printf("发送点赞Feed事件失败: %v\n", err)
+			}
+		}(authorID)
+	}
+
+	return nil
 }
 
 // CancelLike removes a like for a specific business and ID
@@ -74,7 +115,37 @@ func (s *InteractionService) CancelLike(ctx context.Context, biz string, bizId, 
 
 // Collect adds a collection for a specific business and ID
 func (s *InteractionService) Collect(ctx context.Context, biz string, bizId, cid, uid int64) error {
-	return s.repo.AddCollectionItem(ctx, biz, bizId, cid, uid)
+	err := s.repo.AddCollectionItem(ctx, biz, bizId, cid, uid)
+	if err != nil {
+		return err
+	}
+
+	// 发送Feed事件（仅对文章收藏发送）
+	if biz == "article" && s.feedProd != nil {
+		// 获取文章作者ID
+		var authorID int64
+
+		// 从文章服务获取文章信息
+		article, err := s.articleSvc.FindPublicArticleById(ctx, bizId, uid)
+		if err != nil {
+			// 仅记录错误日志，不影响主流程
+			fmt.Printf("获取文章信息失败: %v\n", err)
+		} else {
+			authorID = article.Author.ID
+		}
+
+		// 异步发送Feed事件，避免阻塞主流程
+		go func(aid int64) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			if err := s.feedProd.ProduceArticleCollectedEvent(ctx, uid, bizId, aid); err != nil {
+				// 记录错误日志，但不影响主流程
+				fmt.Printf("发送收藏Feed事件失败: %v\n", err)
+			}
+		}(authorID)
+	}
+
+	return nil
 }
 
 // Get retrieves the interaction information for a specific business and ID

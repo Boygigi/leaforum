@@ -42,3 +42,5 @@ config/prod.yaml
 config/test.yaml
 
 docs
+
+.VScodeCounter

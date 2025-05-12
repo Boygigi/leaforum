@@ -64,16 +64,16 @@ func InitApp() (*App, error) {
 	interactionDAOInterface := dao.NewGormInteractionDAO(db)
 	interactionCacheInterface := cache.NewRedisInteractionCache(cmdable)
 	interactionRepositoryInterface := repository.NewInteractionRepository(interactionDAOInterface, interactionCacheInterface)
-	interactionServiceInterface := service.NewInteractionService(interactionRepositoryInterface)
+	interactionServiceInterface := ProvideDependentInteractionService(interactionRepositoryInterface, feedProducer, articleServiceInterface)
 	articleHandler := web.NewArticleHandler(articleServiceInterface, interactionServiceInterface)
 	commentDAO := dao.NewGORMCommentDAO(db)
 	commentRepository := repository.NewCachedCommentRepository(commentDAO, cmdable)
-	commentService := service.NewCommentService(commentRepository)
+	commentService := ProvideDependentCommentService(commentRepository, feedProducer, articleServiceInterface)
 	commentHandler := web.NewCommentHandler(commentService)
 	followRelationDAO := dao.NewFollowRelationDAO(db)
 	followCache := cache.NewRedisFollowCache(cmdable)
 	followRepository := repository.NewFollowRepository(followRelationDAO, followCache)
-	followService := service.NewFollowService(followRepository, feedProducer)
+	followService := ProvideDependentFollowService(followRepository, feedProducer)
 	followHandler := web.NewFollowHandler(followService)
 	searchHandler := web.NewSearchHandler(serviceSearchService)
 	feedServiceInterface := service.NewFeedService(feedRepository, followRepository, articleServiceInterface, userRepositoryInterface, feedProducer)
@@ -102,9 +102,9 @@ func InitApp() (*App, error) {
 
 var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache.NewRedisRankingCache, service.NewBatchRankingService, cache.NewLocalRankingCache)
 
-var commentServiceSet = wire.NewSet(dao.NewGORMCommentDAO, cache.NewRedisCommentCache, repository.NewCachedCommentRepository, service.NewCommentService, web.NewCommentHandler)
+var commentServiceSet = wire.NewSet(dao.NewGORMCommentDAO, cache.NewRedisCommentCache, repository.NewCachedCommentRepository, ProvideDependentCommentService, web.NewCommentHandler)
 
-var followServiceSet = wire.NewSet(dao.NewFollowRelationDAO, cache.NewRedisFollowCache, repository.NewFollowRepository, service.NewFollowService, web.NewFollowHandler)
+var followServiceSet = wire.NewSet(dao.NewFollowRelationDAO, cache.NewRedisFollowCache, repository.NewFollowRepository, ProvideDependentFollowService, web.NewFollowHandler)
 
 var searchServiceSet = wire.NewSet(ioc.ElasticsearchSet, ioc.SearchInitializerSet, service.NewSearchService, web.NewSearchHandler)
 
@@ -114,7 +114,32 @@ var articleServiceSet = wire.NewSet(article.NewArticleDAO, cache.NewRedisArticle
 
 var feedServiceSet = wire.NewSet(dao.NewGORMFeedDAO, cache.NewRedisFeedCache, repository.NewFeedRepository, feed.NewKafkaProducer, service.NewFeedService, web.NewFeedHandler)
 
+var interactionServiceSet = wire.NewSet(dao.NewGormInteractionDAO, cache.NewRedisInteractionCache, repository.NewInteractionRepository, ProvideDependentInteractionService)
+
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {
 	return time.Minute * 15
+}
+
+func ProvideDependentCommentService(
+	repo repository.CommentRepository,
+	feedProd feed.Producer,
+	articleSvc service.ArticleServiceInterface,
+) service.CommentService {
+	return service.NewCommentService(repo, feedProd, articleSvc)
+}
+
+func ProvideDependentFollowService(
+	repo repository.FollowRepository,
+	feedProd feed.Producer,
+) service.FollowService {
+	return service.NewFollowService(repo, feedProd)
+}
+
+func ProvideDependentInteractionService(
+	repo repository.InteractionRepositoryInterface,
+	feedProd feed.Producer,
+	articleSvc service.ArticleServiceInterface,
+) service.InteractionServiceInterface {
+	return service.NewInteractionService(repo, feedProd, articleSvc)
 }

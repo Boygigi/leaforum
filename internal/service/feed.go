@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -25,9 +26,23 @@ type FeedServiceInterface interface {
 	// FollowUser 关注用户，产生 Feed 事件
 	FollowUser(ctx context.Context, followerID, followeeID int64) error
 
-	// 添加新的方法
+	// CommentArticle 评论文章，产生 Feed 事件
 	CommentArticle(ctx context.Context, userID, articleID, authorID, commentID int64, commentContent string) error
+
+	// CollectArticle 收藏文章，产生 Feed 事件
 	CollectArticle(ctx context.Context, userID, articleID, authorID int64) error
+
+	// RebuildUserFeed 重建用户的Feed (包括收件箱和发件箱)
+	RebuildUserFeed(ctx context.Context, userID int64, sinceDays int) error
+
+	// GetArchivedFeed 获取用户的归档Feed
+	GetArchivedFeed(ctx context.Context, userID int64, boxType string, startTime, endTime time.Time, offset, limit int) ([]domain.RenderedFeedItem, error)
+
+	// ArchiveOldFeeds 归档指定用户的旧Feed
+	ArchiveOldFeeds(ctx context.Context, userID int64) error
+
+	// CleanOldArchives 清理指定时间之前的归档记录
+	CleanOldArchives(ctx context.Context, before time.Time) error
 }
 
 // FeedService 实现 FeedServiceInterface
@@ -252,6 +267,263 @@ func (s *FeedService) renderFeedItem(ctx context.Context, item domain.UserFeedIt
 	return rendered, nil
 }
 
+// truncateText 截取字符串到指定长度，并添加省略号
+func truncateText(text string, maxLen int) string {
+	if len(text) <= maxLen {
+		return text
+	}
+	return text[:maxLen] + "..."
+}
+
+// CollectArticle 收藏文章，产生 Feed 事件
+func (s *FeedService) CollectArticle(ctx context.Context, userID, articleID, authorID int64) error {
+	return s.feedProd.ProduceArticleCollectedEvent(ctx, userID, articleID, authorID)
+}
+
+// RebuildUserFeed 重建用户的Feed (包括收件箱和发件箱)
+func (s *FeedService) RebuildUserFeed(ctx context.Context, userID int64, sinceDays int) error {
+	// 1. 清空用户的收件箱和发件箱
+	inboxKey := fmt.Sprintf("feed:inbox:%d", userID)
+	outboxKey := fmt.Sprintf("feed:outbox:%d", userID)
+
+	client := s.feedRepo.(*repository.CachedFeedRepository).GetRedisClient()
+	if client == nil {
+		return errors.New("无法获取Redis客户端")
+	}
+
+	// 删除收件箱和发件箱
+	if err := client.Del(ctx, inboxKey, outboxKey).Err(); err != nil {
+		return fmt.Errorf("清空收件箱和发件箱失败: %w", err)
+	}
+
+	// 2. 计算起始时间
+	since := time.Now().AddDate(0, 0, -sinceDays)
+
+	// 3. 重建发件箱 - 获取用户自己产生的事件
+	userEvents, err := s.rebuildUserOutbox(ctx, userID, since)
+	if err != nil {
+		return fmt.Errorf("重建发件箱失败: %w", err)
+	}
+
+	// 4. 重建收件箱 - 获取用户关注的人的事件
+	if err := s.rebuildUserInbox(ctx, userID, since, userEvents); err != nil {
+		return fmt.Errorf("重建收件箱失败: %w", err)
+	}
+
+	return nil
+}
+
+// rebuildUserOutbox 重建用户的发件箱
+func (s *FeedService) rebuildUserOutbox(ctx context.Context, userID int64, since time.Time) (map[int64]bool, error) {
+	offset := 0
+	limit := 100
+	processedEvents := make(map[int64]bool)
+
+	for {
+		// 获取用户的Feed事件
+		events, err := s.feedRepo.GetFeedEventsSince(ctx, since, offset, limit)
+		if err != nil {
+			return nil, err
+		}
+
+		// 如果没有更多事件，退出循环
+		if len(events) == 0 {
+			break
+		}
+
+		// 处理事件
+		for _, event := range events {
+			// 只处理该用户发起的事件
+			if event.UserID != userID {
+				continue
+			}
+
+			// 记录已处理的事件ID
+			processedEvents[event.ID] = true
+
+			// 根据事件类型生成FeedItem并添加到发件箱
+			feedItem, err := s.createFeedItemFromEvent(event)
+			if err != nil {
+				// 记录错误但继续处理
+				fmt.Printf("从事件创建Feed项失败 (ID:%d): %v\n", event.ID, err)
+				continue
+			}
+
+			// 添加到发件箱
+			if err := s.feedRepo.AddToOutbox(ctx, userID, feedItem); err != nil {
+				// 记录错误但继续处理
+				fmt.Printf("添加到发件箱失败 (ID:%d): %v\n", event.ID, err)
+			}
+		}
+
+		// 更新偏移量
+		offset += len(events)
+
+		// 如果获取的事件数小于限制，说明已经没有更多事件
+		if len(events) < limit {
+			break
+		}
+	}
+
+	return processedEvents, nil
+}
+
+// rebuildUserInbox 重建用户的收件箱
+func (s *FeedService) rebuildUserInbox(ctx context.Context, userID int64, since time.Time, excludeEvents map[int64]bool) error {
+	// 1. 获取用户关注的人
+	followees, err := s.followRepo.GetFolloweeList(ctx, userID, 0, 1000) // 假设最多关注1000人
+	if err != nil {
+		return err
+	}
+
+	// 获取所有大V用户 (粉丝数超过阈值的用户)
+	var bigVIDs []int64
+	for _, followee := range followees {
+		stats, err := s.followRepo.GetStatistics(ctx, followee.Followee)
+		if err != nil {
+			continue
+		}
+
+		// 是否为大V (大V通过拉模型获取)
+		if stats.Followers > s.bigVThreshold {
+			bigVIDs = append(bigVIDs, followee.Followee)
+			continue
+		}
+
+		// 2. 为每个非大V的关注者获取自定起始时间以来的所有事件
+		offset := 0
+		limit := 100
+
+		for {
+			// 获取该关注者的Feed事件
+			events, err := s.feedRepo.GetFeedEventsSince(ctx, since, offset, limit)
+			if err != nil {
+				// 记录错误但继续处理下一个关注者
+				fmt.Printf("获取用户 %d 的Feed事件失败: %v\n", followee.Followee, err)
+				break
+			}
+
+			// 如果没有更多事件，处理下一个关注者
+			if len(events) == 0 {
+				break
+			}
+
+			// 处理事件
+			for _, event := range events {
+				// 跳过已经处理过的事件 (避免重复)
+				if excludeEvents[event.ID] {
+					continue
+				}
+
+				// 只处理该关注者发起的事件
+				if event.UserID != followee.Followee {
+					continue
+				}
+
+				// 根据事件类型生成FeedItem并添加到收件箱
+				feedItem, err := s.createFeedItemFromEvent(event)
+				if err != nil {
+					// 记录错误但继续处理
+					fmt.Printf("从事件创建Feed项失败 (ID:%d): %v\n", event.ID, err)
+					continue
+				}
+
+				// 添加到收件箱
+				if err := s.feedRepo.AddToInbox(ctx, userID, feedItem); err != nil {
+					// 记录错误但继续处理
+					fmt.Printf("添加到收件箱失败 (ID:%d): %v\n", event.ID, err)
+				}
+			}
+
+			// 更新偏移量
+			offset += len(events)
+
+			// 如果获取的事件数小于限制，说明已经没有更多事件
+			if len(events) < limit {
+				break
+			}
+		}
+	}
+
+	// 3. 对于大V用户，我们只需获取他们最近的10条Feed项即可 (拉模型)
+	for _, bigVID := range bigVIDs {
+		items, err := s.feedRepo.GetOutboxForUser(ctx, bigVID, 0, 10)
+		if err != nil {
+			// 记录错误但继续处理
+			fmt.Printf("获取大V %d 的发件箱失败: %v\n", bigVID, err)
+			continue
+		}
+
+		// 添加到当前用户的收件箱
+		for _, item := range items {
+			if err := s.feedRepo.AddToInbox(ctx, userID, item); err != nil {
+				// 记录错误但继续处理
+				fmt.Printf("添加大V项到收件箱失败: %v\n", err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// createFeedItemFromEvent 从事件创建Feed项
+func (s *FeedService) createFeedItemFromEvent(event domain.FeedEvent) (domain.UserFeedItem, error) {
+	var itemType string
+	var itemID int64
+
+	switch event.EventType {
+	case "article_published":
+		itemType = "article"
+		if id, ok := event.Content["article_id"].(float64); ok {
+			itemID = int64(id)
+		} else {
+			return domain.UserFeedItem{}, fmt.Errorf("无效的文章ID")
+		}
+
+	case "article_liked":
+		itemType = "like"
+		if id, ok := event.Content["article_id"].(float64); ok {
+			itemID = int64(id)
+		} else {
+			return domain.UserFeedItem{}, fmt.Errorf("无效的文章ID")
+		}
+
+	case "user_followed":
+		itemType = "follow"
+		if id, ok := event.Content["followee_id"].(float64); ok {
+			itemID = int64(id)
+		} else {
+			return domain.UserFeedItem{}, fmt.Errorf("无效的被关注者ID")
+		}
+
+	case "article_commented":
+		itemType = "comment"
+		if id, ok := event.Content["article_id"].(float64); ok {
+			itemID = int64(id)
+		} else {
+			return domain.UserFeedItem{}, fmt.Errorf("无效的文章ID")
+		}
+
+	case "article_collected":
+		itemType = "collect"
+		if id, ok := event.Content["article_id"].(float64); ok {
+			itemID = int64(id)
+		} else {
+			return domain.UserFeedItem{}, fmt.Errorf("无效的文章ID")
+		}
+
+	default:
+		return domain.UserFeedItem{}, fmt.Errorf("不支持的事件类型: %s", event.EventType)
+	}
+
+	return domain.NewUserFeedItem(itemType, itemID, event.UserID, event.CreatedAt, event.Content)
+}
+
+// CommentArticle 评论文章，产生 Feed 事件
+func (s *FeedService) CommentArticle(ctx context.Context, userID, articleID, authorID, commentID int64, commentContent string) error {
+	return s.feedProd.ProduceArticleCommentedEvent(ctx, userID, articleID, authorID, commentID, commentContent)
+}
+
 // PublishArticle 发布文章到 Feed
 func (s *FeedService) PublishArticle(ctx context.Context, userID, articleID int64, title string) error {
 	return s.feedProd.ProduceArticlePublishedEvent(ctx, userID, articleID, title)
@@ -267,20 +539,103 @@ func (s *FeedService) FollowUser(ctx context.Context, followerID, followeeID int
 	return s.feedProd.ProduceUserFollowedEvent(ctx, followerID, followeeID)
 }
 
-// CommentArticle 评论文章，产生 Feed 事件
-func (s *FeedService) CommentArticle(ctx context.Context, userID, articleID, authorID, commentID int64, commentContent string) error {
-	return s.feedProd.ProduceArticleCommentedEvent(ctx, userID, articleID, authorID, commentID, commentContent)
-}
-
-// CollectArticle 收藏文章，产生 Feed 事件
-func (s *FeedService) CollectArticle(ctx context.Context, userID, articleID, authorID int64) error {
-	return s.feedProd.ProduceArticleCollectedEvent(ctx, userID, articleID, authorID)
-}
-
-// truncateText 截取字符串到指定长度，并添加省略号
-func truncateText(text string, maxLen int) string {
-	if len(text) <= maxLen {
-		return text
+// GetArchivedFeed 获取用户的归档Feed
+func (s *FeedService) GetArchivedFeed(ctx context.Context, userID int64, boxType string, startTime, endTime time.Time, offset, limit int) ([]domain.RenderedFeedItem, error) {
+	// 从MySQL获取归档的Feed项
+	archivedItems, err := s.feedRepo.GetArchivedFeeds(ctx, userID, boxType, startTime, endTime, offset, limit)
+	if err != nil {
+		return nil, fmt.Errorf("获取归档Feed失败: %w", err)
 	}
-	return text[:maxLen] + "..."
+
+	// 将Feed项转换为可渲染的形式
+	renderedItems := make([]domain.RenderedFeedItem, 0, len(archivedItems))
+	for _, item := range archivedItems {
+		// 获取动作发起者信息
+		actor, err := s.userRepo.GetByID(ctx, item.ActorID)
+		if err != nil {
+			continue
+		}
+
+		// 解析Feed项内容
+		var content map[string]interface{}
+		if err := json.Unmarshal([]byte(item.Content), &content); err != nil {
+			continue
+		}
+
+		// 构建渲染项
+		renderedItem := domain.RenderedFeedItem{
+			ID:        item.ItemID,
+			ActorName: actor.Name,
+			ActorID:   actor.ID,
+			Timestamp: item.Timestamp,
+		}
+
+		// 根据不同的Feed类型设置其他字段
+		switch item.ItemType {
+		case "article":
+			renderedItem.Verb = "published"
+			renderedItem.Object = "article"
+			if id, ok := content["article_id"].(float64); ok {
+				renderedItem.ObjectID = int64(id)
+			}
+			renderedItem.Title = content["title"].(string)
+			renderedItem.Link = fmt.Sprintf("/articles/%d", renderedItem.ObjectID)
+		case "like":
+			renderedItem.Verb = "liked"
+			renderedItem.Object = "article"
+			if id, ok := content["article_id"].(float64); ok {
+				renderedItem.ObjectID = int64(id)
+			}
+			renderedItem.Title = content["title"].(string)
+			renderedItem.Link = fmt.Sprintf("/articles/%d", renderedItem.ObjectID)
+		case "follow":
+			renderedItem.Verb = "followed"
+			renderedItem.Object = "user"
+			if id, ok := content["followee_id"].(float64); ok {
+				renderedItem.ObjectID = int64(id)
+			}
+			renderedItem.Link = fmt.Sprintf("/users/%d", renderedItem.ObjectID)
+		case "comment":
+			renderedItem.Verb = "commented"
+			renderedItem.Object = "article"
+			if id, ok := content["article_id"].(float64); ok {
+				renderedItem.ObjectID = int64(id)
+			}
+			renderedItem.Title = content["title"].(string)
+			renderedItem.Summary = content["comment"].(string)
+			renderedItem.Link = fmt.Sprintf("/articles/%d", renderedItem.ObjectID)
+		case "collect":
+			renderedItem.Verb = "collected"
+			renderedItem.Object = "article"
+			if id, ok := content["article_id"].(float64); ok {
+				renderedItem.ObjectID = int64(id)
+			}
+			renderedItem.Title = content["title"].(string)
+			renderedItem.Link = fmt.Sprintf("/articles/%d", renderedItem.ObjectID)
+		}
+
+		renderedItems = append(renderedItems, renderedItem)
+	}
+
+	return renderedItems, nil
+}
+
+// ArchiveOldFeeds 归档指定用户的旧Feed
+func (s *FeedService) ArchiveOldFeeds(ctx context.Context, userID int64) error {
+	// 归档收件箱
+	if err := s.feedRepo.ArchiveOldFeeds(ctx, userID, "inbox"); err != nil {
+		return fmt.Errorf("归档收件箱失败: %w", err)
+	}
+
+	// 归档发件箱
+	if err := s.feedRepo.ArchiveOldFeeds(ctx, userID, "outbox"); err != nil {
+		return fmt.Errorf("归档发件箱失败: %w", err)
+	}
+
+	return nil
+}
+
+// CleanOldArchives 清理指定时间之前的归档记录
+func (s *FeedService) CleanOldArchives(ctx context.Context, before time.Time) error {
+	return s.feedRepo.CleanOldArchives(ctx, before)
 }

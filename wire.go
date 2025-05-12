@@ -19,13 +19,19 @@ import (
 
 var rankingServiceSet = wire.NewSet(repository.NewCachedRankingRepository, cache.NewRedisRankingCache, service.NewBatchRankingService, cache.NewLocalRankingCache)
 
-var commentServiceSet = wire.NewSet(dao.NewGORMCommentDAO, cache.NewRedisCommentCache, repository.NewCachedCommentRepository, service.NewCommentService, web.NewCommentHandler)
+var commentServiceSet = wire.NewSet(
+	dao.NewGORMCommentDAO,
+	cache.NewRedisCommentCache,
+	repository.NewCachedCommentRepository,
+	ProvideDependentCommentService,
+	web.NewCommentHandler,
+)
 
 var followServiceSet = wire.NewSet(
 	dao.NewFollowRelationDAO,
 	cache.NewRedisFollowCache,
 	repository.NewFollowRepository,
-	service.NewFollowService,
+	ProvideDependentFollowService,
 	web.NewFollowHandler,
 )
 
@@ -61,6 +67,13 @@ var feedServiceSet = wire.NewSet(
 	web.NewFeedHandler,
 )
 
+var interactionServiceSet = wire.NewSet(
+	dao.NewGormInteractionDAO,
+	cache.NewRedisInteractionCache,
+	repository.NewInteractionRepository,
+	ProvideDependentInteractionService,
+)
+
 // InitApp will generate a new gin.Engine instance.
 func InitApp() (*App, error) {
 	wire.Build(
@@ -88,10 +101,7 @@ func InitApp() (*App, error) {
 
 		cache.NewCodeCache,
 
-		dao.NewGormInteractionDAO,
-		cache.NewRedisInteractionCache,
-		repository.NewInteractionRepository,
-		service.NewInteractionService,
+		interactionServiceSet,
 
 		repository.NewCodeRepository,
 		service.NewCodeService,
@@ -109,4 +119,27 @@ func InitApp() (*App, error) {
 // provideDuration provides the cache expiration duration
 func provideDuration() time.Duration {
 	return time.Minute * 15 // 15 minutes cache expiration
+}
+
+func ProvideDependentCommentService(
+	repo repository.CommentRepository,
+	feedProd feedevents.Producer,
+	articleSvc service.ArticleServiceInterface,
+) service.CommentService {
+	return service.NewCommentService(repo, feedProd, articleSvc)
+}
+
+func ProvideDependentFollowService(
+	repo repository.FollowRepository,
+	feedProd feedevents.Producer,
+) service.FollowService {
+	return service.NewFollowService(repo, feedProd)
+}
+
+func ProvideDependentInteractionService(
+	repo repository.InteractionRepositoryInterface,
+	feedProd feedevents.Producer,
+	articleSvc service.ArticleServiceInterface,
+) service.InteractionServiceInterface {
+	return service.NewInteractionService(repo, feedProd, articleSvc)
 }

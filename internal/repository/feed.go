@@ -9,6 +9,7 @@ import (
 	"github.com/inannan423/leaforum/internal/domain"
 	"github.com/inannan423/leaforum/internal/repository/cache"
 	"github.com/inannan423/leaforum/internal/repository/dao"
+	"github.com/redis/go-redis/v9"
 )
 
 // FeedRepository 定义了 Feed 相关的存储操作
@@ -42,6 +43,11 @@ type FeedRepository interface {
 type CachedFeedRepository struct {
 	dao   dao.FeedDAOInterface
 	cache cache.FeedCache
+}
+
+// GetRedisClient 返回Redis客户端
+func (r *CachedFeedRepository) GetRedisClient() redis.Cmdable {
+	return r.cache.GetClient()
 }
 
 // NewFeedRepository 创建一个新的 FeedRepository
@@ -100,13 +106,7 @@ func (r *CachedFeedRepository) GetOutboxForUser(ctx context.Context, userID int6
 
 // GetFeedEventsSince 获取指定时间之后的所有 Feed 事件 (用于重建 Feed)
 func (r *CachedFeedRepository) GetFeedEventsSince(ctx context.Context, since time.Time, offset, limit int) ([]domain.FeedEvent, error) {
-	// 尝试从缓存获取
-	events, err := r.cache.GetFeedEventsSince(ctx, since, offset, limit)
-	if err == nil && len(events) > 0 {
-		return events, nil
-	}
-
-	// 缓存未命中或发生错误，从数据库获取
+	// 直接从数据库获取，因为我们是在重建Feed，不需要从缓存获取
 	dbEvents, err := r.dao.GetFeedEventsSince(ctx, since, offset, limit)
 	if err != nil {
 		return nil, err
@@ -134,19 +134,7 @@ func (r *CachedFeedRepository) GetFeedEventsSince(ctx context.Context, since tim
 
 // GetFeedEventByID 根据 ID 获取 Feed 事件
 func (r *CachedFeedRepository) GetFeedEventByID(ctx context.Context, id int64) (domain.FeedEvent, error) {
-	// 尝试从缓存获取
-	eventKey := fmt.Sprintf("feed:event:%d", id)
-	cacheData, err := r.cache.GetClient().Get(ctx, eventKey).Result()
-
-	if err == nil {
-		// 缓存命中
-		var event domain.FeedEvent
-		if err := json.Unmarshal([]byte(cacheData), &event); err == nil {
-			return event, nil
-		}
-	}
-
-	// 缓存未命中或发生错误，从数据库获取
+	// 直接从数据库获取，因为我们是在重建Feed，不需要从缓存获取
 	dbEvent, err := r.dao.GetFeedEventByID(ctx, id)
 	if err != nil {
 		return domain.FeedEvent{}, err
@@ -158,17 +146,11 @@ func (r *CachedFeedRepository) GetFeedEventByID(ctx context.Context, id int64) (
 		return domain.FeedEvent{}, fmt.Errorf("解析事件内容失败: %w", err)
 	}
 
-	event := domain.FeedEvent{
+	return domain.FeedEvent{
 		ID:        dbEvent.ID,
 		UserID:    dbEvent.UserID,
 		EventType: dbEvent.EventType,
 		Content:   content,
 		CreatedAt: dbEvent.CreatedAt,
-	}
-
-	// 更新缓存
-	eventJSON, _ := json.Marshal(event)
-	r.cache.GetClient().Set(ctx, eventKey, eventJSON, time.Hour*24) // 设置24小时过期
-
-	return event, nil
+	}, nil
 }
