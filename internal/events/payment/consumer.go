@@ -56,6 +56,7 @@ func (r *PaymentEventConsumer) ConsumeClaim(session sarama.ConsumerGroupSession,
 		err = r.Consume(msg, evt)
 		if err != nil {
 			fmt.Println("Failed to consume message:", err)
+			continue
 		}
 
 		session.MarkMessage(msg, "")

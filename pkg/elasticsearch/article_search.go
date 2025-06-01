@@ -67,6 +67,10 @@ func (a *ArticleDocument) FromDomain(article domain.Article) {
 
 // ArticleIndexMapping mapping configuration for article index
 var ArticleIndexMapping = map[string]interface{}{
+	"settings": map[string]interface{}{
+		"number_of_shards":   3,
+		"number_of_replicas": 2,
+	},
 	"mappings": map[string]interface{}{
 		"properties": map[string]interface{}{
 			"id": map[string]interface{}{

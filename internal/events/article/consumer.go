@@ -61,6 +61,7 @@ func (k *KafkaInteractionConsumer) ConsumeClaim(session sarama.ConsumerGroupSess
 		err := json.Unmarshal(msg.Value, &t)
 		if err != nil {
 			fmt.Println("Failed to unmarshal message:", err)
+			session.MarkMessage(msg, "")
 			continue
 		}
 
@@ -71,6 +72,7 @@ func (k *KafkaInteractionConsumer) ConsumeClaim(session sarama.ConsumerGroupSess
 		if err != nil {
 			fmt.Printf("Failed to increment view count: %v, article_id: %d, user_id: %d\n",
 				err, t.ArticleID, t.UserID)
+			continue
 		}
 
 		session.MarkMessage(msg, "")
