@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"mime/multipart"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -36,9 +37,19 @@ func NewOSSService() (OSSServiceInterface, error) {
 	accessKeySecret := viper.GetString("oss.access_key_secret")
 	bucketName := viper.GetString("oss.bucket_name")
 	baseURL := viper.GetString("oss.base_url")
+	region := viper.GetString("oss.region")
+	if region == "" {
+		region = inferOSSRegion(endpoint)
+	}
+
+	// Aliyun OSS requires V4 signatures for new buckets.
+	clientOptions := make([]oss.ClientOption, 0, 2)
+	if region != "" {
+		clientOptions = append(clientOptions, oss.Region(region), oss.AuthVersion(oss.AuthV4))
+	}
 
 	// Create OSS client
-	client, err := oss.New(endpoint, accessKeyID, accessKeySecret)
+	client, err := oss.New(endpoint, accessKeyID, accessKeySecret, clientOptions...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create OSS client: %w", err)
 	}
@@ -148,4 +159,33 @@ func isValidImageExtension(ext string) bool {
 		".webp": true,
 	}
 	return allowedExtensions[ext]
+}
+
+// inferOSSRegion extracts cn-xxx from a standard public OSS endpoint.
+func inferOSSRegion(endpoint string) string {
+	endpoint = strings.TrimSpace(endpoint)
+	if endpoint == "" {
+		return ""
+	}
+	if !strings.Contains(endpoint, "://") {
+		endpoint = "https://" + endpoint
+	}
+
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" || host == "localhost" {
+		return ""
+	}
+	host = strings.TrimPrefix(host, "oss-")
+	if idx := strings.IndexByte(host, '.'); idx > 0 {
+		host = host[:idx]
+	}
+	host = strings.TrimSuffix(host, "-internal")
+	if !strings.Contains(host, "-") {
+		return ""
+	}
+	return host
 }
